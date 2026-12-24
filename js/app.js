@@ -1,0 +1,140 @@
+// Данные загружаются из data/*.json — правьте их, а не этот файл.
+const get=p=>fetch(p).then(r=>{if(!r.ok)throw new Error(p+": "+r.status);return r.json()});
+const [RG,EV,ER]=await Promise.all([get("data/regions.json"),get("data/events.json"),get("data/eras.json")]);
+const R=RG.map(r=>({id:r.id,n:r.name,c:r.color}));
+const RI=Object.fromEntries(R.map((r,i)=>[r.id,i]));
+const E=EV.map(e=>({id:e.id,y:e.year,r:e.region,t:e.title,d:e.date,s:e.text,imp:e.impact.includes("world")?R.map(x=>x.id):e.impact,eff:e.effects,conf:e.confidence,src:e.sources||[],themes:e.themes||[]}));
+const EI=Object.fromEntries(E.map(e=>[e.id,e]));
+E.forEach(e=>e.cause=[]);E.forEach(e=>e.eff.forEach(i=>EI[i]&&EI[i].cause.push(e.id)));
+const CONF={approximate:'дата приблизительна',disputed:'есть разные версии'};
+const ERAS=ER.map(e=>[e.name,e.from,e.to]);
+const L0=Math.log10(12050),L1=Math.log10(24);
+const U=y=>(L0-Math.log10(2050-y))/(L0-L1);
+const $=s=>document.querySelector(s);
+const cv=$('#cv'),ctx=cv.getContext('2d'),pop=$('#pop'),pc=$('#pc');
+let W=0,H=0,dpr=1,v={a:-.01,b:1.01},sel=null,showLinks=true,pos={};
+const TOP=58;
+const X=y=>(U(y)-v.a)/(v.b-v.a)*W;
+const fmt=y=>y<0?`${-y} до н.э.`:`${y}`;
+const isDark=()=>{const t=document.documentElement.dataset.theme;return t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)};
+
+function ticks(){
+  const r=(a,b,s)=>{const o=[];for(let y=a;y<=b;y+=s)o.push(y);return o};
+  const lv=[[-10000,-8000,-6000,-4000,-3000,-2000,-1000,0,500,1000,1500,1800,1900,1950,2000],
+    [...r(-3000,2000,500),...r(1500,2000,50)],[...r(-1000,2000,100),...r(1800,2020,10)],[...r(0,2000,50),...r(1900,2025,5)]];
+  const got=[];
+  for(const L of lv)for(const y of L){const x=X(y);if(x<-40||x>W+40)continue;if(got.every(g=>Math.abs(g.x-x)>=72))got.push({y,x})}
+  return got;
+}
+
+function draw(){
+  if(!W)return;
+  const dk=isDark(),ink=dk?'#eef1f8':'#141824',mut=dk?'#9aa3b8':'#5b6172',ln=dk?'#27304a':'#d9d4c8',bg=dk?'#0d1220':'#f4f1ea',alt=dk?'#111829':'#ece8de';
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+  const lh=(H-TOP)/R.length,S=sel&&EI[sel];
+  // дорожки
+  R.forEach((r,i)=>{ctx.fillStyle=i%2?alt:bg;ctx.fillRect(0,TOP+i*lh,W,lh);
+    if(S&&S.imp.includes(r.id)){ctx.fillStyle=S?R[RI[S.r]].c+'26':'';ctx.fillRect(0,TOP+i*lh,W,lh)}});
+  // шкала
+  ctx.font='600 11px Manrope,sans-serif';ctx.textBaseline='middle';
+  for(const t of ticks()){ctx.strokeStyle=ln;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(t.x,TOP);ctx.lineTo(t.x,H);ctx.stroke();
+    ctx.fillStyle=mut;ctx.textAlign='center';ctx.fillText(fmt(t.y),t.x,12)}
+  // эпохи
+  ERAS.forEach(([n,a,b],i)=>{const x0=Math.max(X(a),0),x1=Math.min(X(b),W);if(x1<=x0)return;
+    ctx.fillStyle=i%2?(dk?'#2a3553':'#ddd6c6'):(dk?'#1d2640':'#e7e1d3');ctx.fillRect(x0,26,x1-x0,24);
+    ctx.fillStyle=ink;ctx.textAlign='center';ctx.font='600 12px Manrope,sans-serif';
+    const tw=ctx.measureText(n).width;if(tw+10<x1-x0)ctx.fillText(n,(x0+x1)/2,38)});
+  // события: раскладка по рядам
+  pos={};
+  const rows=R.map(()=>[-1e9,-1e9,-1e9]);
+  ctx.font='600 12px Manrope,sans-serif';
+  const sorted=[...E].sort((a,b)=>a.y-b.y),lab={};
+  for(const e of sorted){const li=RI[e.r],x=X(e.y),rw=rows[li];
+    const tw=ctx.measureText(e.t).width;
+    let k=rw.findIndex(end=>x>end);let label=k>=0;
+    if(k<0)k=rw.indexOf(Math.min(...rw));
+    const y=TOP+li*lh+lh*(.28+k*.24);
+    pos[e.id]={x,y};lab[e.id]=label&&x+12+tw<W+200;
+    rw[k]=label?x+14+tw+8:Math.max(rw[k],x+9)}
+  // связи
+  const rel=S?new Set([S.id,...S.eff,...S.cause]):null;
+  if(showLinks||S){for(const e of E)for(const t of e.eff){
+    const on=S&&(e.id===S.id||t===S.id);if(S&&!on)continue;
+    const p=pos[e.id],q=pos[t];if((p.x<0&&q.x<0)||(p.x>W&&q.x>W))continue;
+    ctx.strokeStyle=on?(e.id===S.id?R[RI[S.r]].c:R[RI[e.r]].c):(dk?'#ffffff22':'#00000020');
+    ctx.lineWidth=on?2.4:1.2;
+    const mx=(p.x+q.x)/2;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.bezierCurveTo(mx,p.y,mx,q.y,q.x,q.y);ctx.stroke();
+    if(on){const a=Math.atan2(q.y-q.y,q.x-mx)||0;ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();
+      ctx.moveTo(q.x-8*Math.cos(a),q.y);ctx.lineTo(q.x-15*Math.cos(a)-5*Math.sin(a),q.y-5);ctx.lineTo(q.x-15*Math.cos(a)+5*Math.sin(a),q.y+5);ctx.fill()}}}
+  // точки и подписи
+  for(const e of sorted){const {x,y}=pos[e.id];if(x<-200||x>W+20)continue;const c=R[RI[e.r]].c;
+    const dim=rel&&!rel.has(e.id);ctx.globalAlpha=dim?.28:1;
+    ctx.beginPath();ctx.arc(x,y,e.id===sel?8:6,0,7);ctx.fillStyle=c;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=bg;ctx.stroke();
+    if(e.id===sel){ctx.beginPath();ctx.arc(x,y,12,0,7);ctx.strokeStyle=c;ctx.stroke()}
+    if(lab[e.id]||(rel&&rel.has(e.id))){ctx.fillStyle=ink;ctx.textAlign='left';ctx.font=(e.id===sel?'700 ':'600 ')+'12px Manrope,sans-serif';ctx.fillText(e.t,x+11,y)}
+    ctx.globalAlpha=1}
+  // названия регионов
+  ctx.font='700 12px Manrope,sans-serif';ctx.textAlign='left';
+  R.forEach((r,i)=>{const y=TOP+i*lh+12,tw=ctx.measureText(r.n).width;
+    ctx.fillStyle=dk?'#0d1220e0':'#f4f1eae6';ctx.fillRect(4,y-9,tw+22,18);
+    ctx.fillStyle=r.c;ctx.beginPath();ctx.arc(13,y,4,0,7);ctx.fill();ctx.fillStyle=ink;ctx.fillText(r.n,22,y)});
+}
+
+function size(){const r=cv.getBoundingClientRect();dpr=devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;draw();if(sel)place()}
+const ro=new ResizeObserver(size);ro.observe(cv);
+const mo=new MutationObserver(draw);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+document.fonts&&document.fonts.ready.then(draw);
+
+function clamp(){let s=v.b-v.a;s=Math.min(Math.max(s,.003),1.02);if(v.a<-.01)v.a=-.01;v.b=v.a+s;if(v.b>1.01){v.b=1.01;v.a=v.b-s}}
+function zoomAt(f,px){const u=v.a+px/W*(v.b-v.a),s=(v.b-v.a)*f;v.a=u-px/W*s;v.b=v.a+s;clamp();draw();if(sel)place()}
+
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function select(id,center){sel=id;if(!id){pop.classList.remove('on');draw();return}
+  const e=EI[id],u=U(e.y);
+  if(center||u<v.a||u>v.b){const s=v.b-v.a;v.a=u-s*.45;v.b=v.a+s;clamp()}
+  const chip=r=>`<span class="chip" style="background:${R[RI[r]].c}">${esc(R[RI[r]].n)}</span>`;
+  const rel=(arr,t)=>arr.length?`<div class="t">${t}</div><div class="rel">${arr.map(i=>`<button data-id="${i}"><b>${esc(EI[i].d)}</b> · ${esc(EI[i].t)}</button>`).join('')}</div>`:'';
+  pc.innerHTML=`<div class="d">${esc(e.d)} · ${esc(R[RI[e.r]].n)}${CONF[e.conf]?` · ${CONF[e.conf]}`:''}</div><h2>${esc(e.t)}</h2><p>${esc(e.s)}</p>
+   <div class="t">Затронуло</div><div class="chips">${e.imp.length===R.length?'<span class="chip" style="background:var(--acc)">Весь мир</span>':e.imp.map(chip).join('')}</div>
+   ${rel(e.cause,'Причины и предпосылки')}${rel(e.eff,'Повлияло на')}
+   <div class="t">Источники</div>${e.src.length?`<ul class="src">${e.src.map(x=>`<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a></li>`).join('')}</ul>`:'<div class="nos">Источник ещё не добавлен</div>'}`;
+  pop.classList.add('on');draw();place()}
+function place(){const p=pos[sel];if(!p)return;const pw=pop.offsetWidth,ph=pop.offsetHeight;
+  let x=p.x+16,y=p.y-20;if(x+pw>W-10)x=p.x-pw-16;if(x<10)x=10;if(y+ph>H-10)y=H-ph-10;if(y<TOP)y=TOP;
+  pop.style.left=x+'px';pop.style.top=y+'px'}
+pc.addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)select(b.dataset.id,true)});
+$('#x').onclick=()=>select(null);
+
+// жесты
+const pts=new Map();let g=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.offsetX,y:e.offsetY});start(e)});
+function start(e){const P=[...pts.values()];
+  if(P.length===1)g={t:'pan',x:P[0].x,y:P[0].y,a:v.a,b:v.b,moved:false};
+  else if(P.length===2){const d=Math.abs(P[0].x-P[1].x)||1,mx=(P[0].x+P[1].x)/2;g={t:'pinch',d,u:v.a+mx/W*(v.b-v.a),s:v.b-v.a,moved:true}}}
+cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId)||!g)return;pts.set(e.pointerId,{x:e.offsetX,y:e.offsetY});const P=[...pts.values()];
+  if(g.t==='pan'&&P.length===1){const dx=P[0].x-g.x;if(Math.abs(dx)+Math.abs(P[0].y-g.y)>6)g.moved=true;
+    if(g.moved){const s=g.b-g.a;v.a=g.a-dx/W*s;v.b=v.a+s;clamp();draw();if(sel)place()}}
+  else if(g.t==='pinch'&&P.length===2){const d=Math.abs(P[0].x-P[1].x)||1,mx=(P[0].x+P[1].x)/2,s=g.s*g.d/d;v.a=g.u-mx/W*s;v.b=v.a+s;clamp();draw();if(sel)place()}});
+function end(e){if(!pts.has(e.pointerId))return;const was=g;pts.delete(e.pointerId);
+  if(was&&was.t==='pan'&&!was.moved)tap(e.offsetX,e.offsetY);
+  g=null;if(pts.size===1){start(e);g.moved=true}}
+cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+cv.addEventListener('wheel',e=>{e.preventDefault();if(Math.abs(e.deltaX)>Math.abs(e.deltaY)){const s=v.b-v.a;v.a+=e.deltaX/W*s;v.b=v.a+s;clamp();draw();if(sel)place()}else zoomAt(Math.exp(e.deltaY*.0015),e.offsetX)},{passive:false});
+function tap(x,y){
+  if(y>=26&&y<=50){for(const [,a,b] of ERAS)if(x>=X(a)&&x<=X(b)){const ua=U(a),ub=U(b),m=(ub-ua)*.04;v.a=ua-m;v.b=ub+m;clamp();draw();if(sel)place();return}}
+  let best=null,bd=22*22;for(const e of E){const p=pos[e.id];const d=(p.x-x)**2+(p.y-y)**2;if(d<bd){bd=d;best=e.id}}
+  select(best===sel?null:best)}
+
+$('#zi').onclick=()=>zoomAt(.6,W/2);$('#zo').onclick=()=>zoomAt(1/.6,W/2);
+$('#all').onclick=()=>{v={a:-.01,b:1.01};draw();if(sel)place()};
+$('#links').onclick=e=>{showLinks=!showLinks;e.currentTarget.setAttribute('aria-pressed',showLinks);draw()};
+$('#q').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const q=e.target.value.trim().toLowerCase();if(!q)return;
+  const hit=E.find(x=>x.t.toLowerCase().includes(q)||x.s.toLowerCase().includes(q)||x.d.includes(q));if(hit){const s=Math.min(v.b-v.a,.25);v.b=v.a+s;select(hit.id,true)}});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='Escape')select(null);
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){const s=v.b-v.a,d=(e.key==='ArrowLeft'?-.1:.1)*s;v.a+=d;v.b+=d;clamp();draw();if(sel)place()}});
+
+const h=window.claude?.hot;
+h?.snapshot?.(()=>({a:v.a,b:v.b,sel,showLinks}));
+const boot=d=>{if(d&&typeof d.a==='number'){v={a:d.a,b:d.b};showLinks=d.showLinks!==false;$('#links').setAttribute('aria-pressed',showLinks);size();if(d.sel&&EI[d.sel])select(d.sel)}};
+h?.ready?h.ready(boot):boot(h?.data);

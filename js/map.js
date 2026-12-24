@@ -4,9 +4,9 @@
 //   hm:year   {year}      — меняется год (ползунок карты или клик по шкале ленты)
 //   hm:pick   {id}        — на карте нажали на точку события → лента открывает карточку
 const get = p => fetch(p).then(r => { if (!r.ok) throw new Error(p + ': ' + r.status); return r.json(); });
-const [INDEX, EVENTS, REGIONS, RU, POL] = await Promise.all([
+const [INDEX, EVENTS, REGIONS, RU, POL, COUNTRIES] = await Promise.all([
   get('data/maps/index.json'), get('data/events.json'), get('data/regions.json'), get('data/names_ru.json'),
-  get('data/polities.json').catch(() => ({}))
+  get('data/polities.json').catch(() => ({})), get('data/countries.json').catch(() => [])
 ]);
 const EV = Object.fromEntries(EVENTS.map(e => [e.id, e]));
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -151,7 +151,7 @@ function zoomToBounds([[x0, y0], [x1, y1]], maxK = 14) {
   svg.transition().duration(750).call(zoom.transform, d3.zoomIdentity.translate(W / 2 - cx * kk, h / 2 - cy * kk).scale(kk));
 }
 function regionBounds(id) {
-  const r = REGIONS.find(x => x.id === id); if (!r || !r.bbox) return null;
+  const r = id.startsWith('c:') ? COUNTRIES.find(x => x.id === id.slice(2)) : REGIONS.find(x => x.id === id); if (!r || !r.bbox) return null;
   const [w, s, e, n] = r.bbox, pts = [];
   for (let i = 0; i <= 8; i++) { const lo = w + (e - w) * i / 8; pts.push(proj([lo, s]), proj([lo, n])); }
   for (let i = 0; i <= 8; i++) { const la = s + (n - s) * i / 8; pts.push(proj([w, la]), proj([e, la])); }
@@ -162,7 +162,7 @@ let region = null;
 addEventListener('hm:region', e => {
   region = e.detail.id; hideTip();
   const b = region && regionBounds(region);
-  if (b) zoomToBounds(b, 6); else svg.transition().duration(750).call(zoom.transform, d3.zoomIdentity);
+  if (b) zoomToBounds(b, region.startsWith('c:') ? 10 : 6); else svg.transition().duration(750).call(zoom.transform, d3.zoomIdentity);
   drawMarkers();
 });
 
@@ -172,7 +172,7 @@ function drawMarkers() {
   const u = U(Math.min(year, 2026));
   const ok = e => !themes.length || (e.themes || []).some(t => themes.includes(t));
   const win = region ? 0.05 : 0.025;   // в режиме региона окно шире: событий меньше, а места больше
-  const near = EVENTS.filter(e => e.id === sel || (ok(e) && (!region || e.region === region) && Math.abs(U(e.year) - u) < win && e.year <= year + 5));
+  const near = EVENTS.filter(e => e.id === sel || (ok(e) && (!region || (region.startsWith('c:') ? (e.countries || []).includes(region.slice(2)) : e.region === region)) && Math.abs(U(e.year) - u) < win && e.year <= year + 5));
   const pts = near.map(e => ({ e, p: proj([e.lon, e.lat]) })).filter(d => d.p);
   gMk.selectAll('g.m').data(pts, d => d.e.id).join(
     enter => { const g = enter.append('g').attr('class', 'm'); g.append('circle').attr('class', 'mk'); return g; }

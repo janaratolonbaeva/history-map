@@ -1,14 +1,15 @@
 // Данные загружаются из data/*.json — правьте их, а не этот файл.
 const get=p=>fetch(p).then(r=>{if(!r.ok)throw new Error(p+": "+r.status);return r.json()});
-const [RG,EV,ER,TH]=await Promise.all([get("data/regions.json"),get("data/events.json"),get("data/eras.json"),get("data/themes.json")]);
+const [RG,EV,ER,TH,CN]=await Promise.all([get("data/regions.json"),get("data/events.json"),get("data/eras.json"),get("data/themes.json"),get("data/countries.json").catch(()=>[])]);
 const THN=Object.fromEntries(TH.map(t=>[t.id,t]));
 const themeOn=new Set();
-let focus=null;
-const vis=e=>(!focus||e.r===focus)&&(!themeOn.size||e.themes.some(t=>themeOn.has(t)));
+let focus=null;   // null — весь мир; 'ca' — регион; 'c:kg' — страна
+const inFocus=e=>!focus||(focus.startsWith('c:')?e.c.includes(focus.slice(2)):e.r===focus);
+const vis=e=>inFocus(e)&&(!themeOn.size||e.themes.some(t=>themeOn.has(t)));
 const R=RG.map(r=>({id:r.id,n:r.name,c:r.color}));
 const RI=Object.fromEntries(R.map((r,i)=>[r.id,i]));
 let LN=R,LI=RI;   // видимые дорожки: все или одна (режим региона)
-const E=EV.map(e=>({id:e.id,y:e.year,r:e.region,t:e.title,d:e.date,s:e.text,imp:e.impact.includes("world")?R.map(x=>x.id):e.impact,eff:e.effects,conf:e.confidence,src:e.sources||[],themes:e.themes||[],pl:e.place||''}));
+const E=EV.map(e=>({id:e.id,y:e.year,r:e.region,t:e.title,d:e.date,s:e.text,imp:e.impact.includes("world")?R.map(x=>x.id):e.impact,eff:e.effects,conf:e.confidence,src:e.sources||[],themes:e.themes||[],pl:e.place||'',c:e.countries||[]}));
 const EI=Object.fromEntries(E.map(e=>[e.id,e]));
 E.forEach(e=>e.cause=[]);E.forEach(e=>e.eff.forEach(i=>EI[i]&&EI[i].cause.push(e.id)));
 const CONF={approximate:'дата приблизительна',disputed:'есть разные версии'};
@@ -97,7 +98,7 @@ function clamp(){let s=v.b-v.a;s=Math.min(Math.max(s,.003),1.02);if(v.a<-.01)v.a
 function zoomAt(f,px){const u=v.a+px/W*(v.b-v.a),s=(v.b-v.a)*f;v.a=u-px/W*s;v.b=v.a+s;clamp();draw();if(sel)place()}
 
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function select(id,center){if(id&&focus&&EI[id].r!==focus){setFocus(null);dispatchEvent(new CustomEvent('hm:region',{detail:{id:null,from:'timeline'}}))}sel=id;if(!id){pop.classList.remove('on');draw();emit('hm:select',{id:null});return}
+function select(id,center){if(id&&focus&&!inFocus(EI[id])){setFocus(null);dispatchEvent(new CustomEvent('hm:region',{detail:{id:null,from:'timeline'}}))}sel=id;if(!id){pop.classList.remove('on');draw();emit('hm:select',{id:null});return}
   const e=EI[id],u=U(e.y);
   if(center||u<v.a||u>v.b){const s=v.b-v.a;v.a=u-s*.45;v.b=v.a+s;clamp()}
   const chip=r=>`<span class="chip" style="background:${R[RI[r]].c}">${esc(R[RI[r]].n)}</span>`;
@@ -112,11 +113,12 @@ const yearAt=x=>{const u=v.a+x/W*(v.b-v.a);return Math.round(2050-10**(L0-u*(L0-
 addEventListener('hm:year',e=>{if(e.detail.from==='timeline')return;curYear=e.detail.year;draw()});
 addEventListener('hm:pick',e=>select(e.detail.id,true));
 // режим «регион»: одна дорожка во всю высоту, только события региона
-function setFocus(id){focus=id||null;LN=focus?R.filter(r=>r.id===focus):R;LI=Object.fromEntries(LN.map((r,i)=>[r.id,i]));
+function setFocus(id){focus=id||null;LN=!focus?R:focus.startsWith('c:')?R.filter(r=>E.some(e=>e.r===r.id&&inFocus(e))):R.filter(r=>r.id===focus);if(!LN.length)LN=R;LI=Object.fromEntries(LN.map((r,i)=>[r.id,i]));
   if(focus){const ys=E.filter(vis).map(e=>U(e.y));if(ys.length){const a=Math.min(...ys),b=Math.max(...ys),m=(b-a)*.05+.01;v={a:a-m,b:b+m};clamp()}}
   if(sel&&!vis(EI[sel]))select(null);renderRegs();draw();if(sel)place()}
 const rbox=$('#regs');
-function renderRegs(){rbox.innerHTML=`<button data-r="" aria-pressed="${!focus}">Весь мир</button>`+R.map(r=>`<button data-r="${r.id}" aria-pressed="${focus===r.id}"><i style="background:${r.c}"></i>${esc(r.n)}</button>`).join('')}
+function renderRegs(){rbox.innerHTML=`<button data-r="" aria-pressed="${!focus}">Весь мир</button>`+R.map(r=>`<button data-r="${r.id}" aria-pressed="${focus===r.id}"><i style="background:${r.c}"></i>${esc(r.n)}</button>`).join('')
+  +(CN.length?`<span class="sep">Страна:</span>`+CN.map(c=>`<button data-r="c:${c.id}" aria-pressed="${focus==='c:'+c.id}">${esc(c.name)} <small>${E.filter(e=>e.c.includes(c.id)).length}</small></button>`).join(''):'')}
 rbox.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const r=b.dataset.r||null;if(r===focus)return;setFocus(r);dispatchEvent(new CustomEvent('hm:region',{detail:{id:r,from:'timeline'}}))});
 renderRegs();
 function place(){const p=pos[sel];if(!p)return;const pw=pop.offsetWidth,ph=pop.offsetHeight;

@@ -74,3 +74,7 @@ h1 small{display:block;font:400 13px/1.4 Manrope,sans-serif;color:var(--muted);m
 #tip a{color:var(--acc)}
 #tip .cx{position:absolute;top:6px;right:6px;border:0;background:transparent;font-size:20px;cursor:pointer;color:var(--muted);width:32px;height:32px}
 @media(max-width:640px){#tip.card{left:8px;right:8px;max-width:none;top:8px}}
+#regs .sep{flex:none;align-self:center;font-size:13px;color:var(--muted);font-weight:700;padding:0 2px 0 8px}
+#regs button small{color:var(--muted);font-weight:600;margin-left:2px}
+#regs button[aria-pressed=true] small{color:inherit;opacity:.7}
+@media(min-width:641px){#regs{flex-wrap:wrap;row-gap:6px}}

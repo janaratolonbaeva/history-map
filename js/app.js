@@ -117,9 +117,27 @@ function setFocus(id){focus=id||null;LN=!focus?R:focus.startsWith('c:')?R.filter
   if(focus){const ys=E.filter(vis).map(e=>U(e.y));if(ys.length){const a=Math.min(...ys),b=Math.max(...ys),m=(b-a)*.05+.01;v={a:a-m,b:b+m};clamp()}}
   if(sel&&!vis(EI[sel]))select(null);renderRegs();draw();if(sel)place()}
 const rbox=$('#regs');
-function renderRegs(){rbox.innerHTML=`<button data-r="" aria-pressed="${!focus}">Весь мир</button>`+R.map(r=>`<button data-r="${r.id}" aria-pressed="${focus===r.id}"><i style="background:${r.c}"></i>${esc(r.n)}</button>`).join('')
-  +(CN.length?`<span class="sep">Страна:</span>`+CN.map(c=>`<button data-r="c:${c.id}" aria-pressed="${focus==='c:'+c.id}">${esc(c.name)} <small>${E.filter(e=>e.c.includes(c.id)).length}</small></button>`).join(''):'')}
-rbox.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const r=b.dataset.r||null;if(r===focus)return;setFocus(r);dispatchEvent(new CustomEvent('hm:region',{detail:{id:r,from:'timeline'}}))});
+const cCount=id=>E.filter(e=>e.c.includes(id)).length;
+const CS=[...CN].sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+function renderRegs(){const fc=focus&&focus.startsWith('c:')?CN.find(c=>'c:'+c.id===focus):null;
+  rbox.innerHTML=`<button data-r="" aria-pressed="${!focus}">Весь мир</button>`+R.map(r=>`<button data-r="${r.id}" aria-pressed="${focus===r.id}"><i style="background:${r.c}"></i>${esc(r.n)}</button>`).join('')
+  +(CN.length?`<button class="cpick" aria-haspopup="listbox" aria-expanded="${cp.classList.contains('on')}" aria-pressed="${!!fc}">${fc?esc(fc.name)+` <small>${cCount(fc.id)}</small>`:'Страна'} <b aria-hidden="true">▾</b></button>`:'')}
+const cp=document.createElement('div');cp.id='cpick';cp.setAttribute('role','dialog');cp.setAttribute('aria-label','Выбор страны');
+cp.innerHTML=`<input type="search" placeholder="Найти страну…" aria-label="Найти страну" autocomplete="off"><ul role="listbox"></ul>`;document.body.append(cp);
+const cpi=cp.querySelector('input'),cpl=cp.querySelector('ul');
+function cpList(){const q=cpi.value.trim().toLowerCase();const L=CS.filter(c=>!q||c.name.toLowerCase().includes(q));
+  cpl.innerHTML=L.length?L.map((c,i)=>`<li role="option" data-r="c:${c.id}" aria-selected="${focus==='c:'+c.id}"${i===0&&q?' class="hi"':''}>${esc(c.name)}<small>${cCount(c.id)}</small></li>`).join(''):'<li class="none">Пока нет такой страны</li>'}
+function cpOpen(){const b=rbox.querySelector('.cpick');const r=b.getBoundingClientRect();cpi.value='';cpList();cp.classList.add('on');
+  if(innerWidth>640){cp.style.left=Math.min(r.left,innerWidth-cp.offsetWidth-8)+'px';cp.style.top=(r.bottom+6)+'px'}else{cp.style.left='';cp.style.top=''}
+  b.setAttribute('aria-expanded','true');if(innerWidth>640)cpi.focus()}
+function cpClose(){cp.classList.remove('on');const b=rbox.querySelector('.cpick');if(b)b.setAttribute('aria-expanded','false')}
+function cpPick(r){cpClose();if(r!==focus){setFocus(r);dispatchEvent(new CustomEvent('hm:region',{detail:{id:r,from:'timeline'}}))}}
+cpi.addEventListener('input',cpList);
+cpi.addEventListener('keydown',ev=>{if(ev.key==='Escape'){cpClose();rbox.querySelector('.cpick').focus()}if(ev.key==='Enter'){const f=cpl.querySelector('li[data-r]');if(f)cpPick(f.dataset.r)}});
+cpl.addEventListener('click',ev=>{const li=ev.target.closest('li[data-r]');if(li)cpPick(li.dataset.r)});
+document.addEventListener('pointerdown',ev=>{if(cp.classList.contains('on')&&!cp.contains(ev.target)&&!ev.target.closest('.cpick'))cpClose()});
+addEventListener('resize',cpClose);
+rbox.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;if(b.classList.contains('cpick')){cp.classList.contains('on')?cpClose():cpOpen();return}const r=b.dataset.r||null;cpClose();if(r===focus)return;setFocus(r);dispatchEvent(new CustomEvent('hm:region',{detail:{id:r,from:'timeline'}}))});
 renderRegs();
 function place(){const p=pos[sel];if(!p)return;const pw=pop.offsetWidth,ph=pop.offsetHeight;
   let x=p.x+16,y=p.y-20;if(x+pw>W-10)x=p.x-pw-16;if(x<10)x=10;if(y+ph>H-10)y=H-ph-10;if(y<TOP)y=TOP;

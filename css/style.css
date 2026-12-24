@@ -74,7 +74,17 @@ h1 small{display:block;font:400 13px/1.4 Manrope,sans-serif;color:var(--muted);m
 #tip a{color:var(--acc)}
 #tip .cx{position:absolute;top:6px;right:6px;border:0;background:transparent;font-size:20px;cursor:pointer;color:var(--muted);width:32px;height:32px}
 @media(max-width:640px){#tip.card{left:8px;right:8px;max-width:none;top:8px}}
-#regs .sep{flex:none;align-self:center;font-size:13px;color:var(--muted);font-weight:700;padding:0 2px 0 8px}
 #regs button small{color:var(--muted);font-weight:600;margin-left:2px}
 #regs button[aria-pressed=true] small{color:inherit;opacity:.7}
 @media(min-width:641px){#regs{flex-wrap:wrap;row-gap:6px}}
+#regs .cpick b{font-size:11px;opacity:.6}
+#cpick{position:fixed;z-index:20;width:280px;max-height:min(420px,60vh);display:none;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px #0005;overflow:hidden}
+#cpick.on{display:flex}
+#cpick input{margin:10px;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:15px}
+#cpick ul{list-style:none;margin:0;padding:0 6px 8px;overflow:auto}
+#cpick li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 10px;border-radius:8px;cursor:pointer;font-weight:600;font-size:15px}
+#cpick li small{color:var(--muted);font-weight:600}
+#cpick li:hover,#cpick li.hi{background:var(--bg)}
+#cpick li[aria-selected=true]{background:var(--ink);color:var(--bg)}#cpick li[aria-selected=true] small{color:inherit;opacity:.7}
+#cpick li.none{cursor:default;color:var(--muted);font-weight:500}
+@media(max-width:640px){#cpick{left:0;right:0;bottom:0;top:auto;width:auto;max-height:70vh;border-radius:16px 16px 0 0}}

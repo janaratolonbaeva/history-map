@@ -1,0 +1,9 @@
+[
+  {"id": "state", "name": "Государства и империи", "color": "#5b8def"},
+  {"id": "war", "name": "Войны", "color": "#e05252"},
+  {"id": "religion", "name": "Религии", "color": "#c58b2b"},
+  {"id": "science", "name": "Наука и техника", "color": "#2fa98c"},
+  {"id": "trade", "name": "Торговля и пути", "color": "#9a6ee0"},
+  {"id": "culture", "name": "Письменность и культура", "color": "#d6579f"},
+  {"id": "society", "name": "Общество и революции", "color": "#e07b39"}
+]

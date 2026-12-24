@@ -23,7 +23,7 @@ const root = svg.append('g');
 const gSea = root.append('g'), gLand = root.append('g'), gLbl = root.append('g'), gMk = root.append('g');
 const proj = d3.geoNaturalEarth1();
 const path = d3.geoPath(proj);
-let W = 0, H = 0, k = 1, year = 1492, sel = null, shownFile = null, features = [];
+let themes = [], W = 0, H = 0, k = 1, year = 1492, sel = null, shownFile = null, features = [];
 const cache = new Map();
 
 const ruName = n => RU[n] || n;
@@ -114,7 +114,8 @@ function hideTip() { tip.classList.remove('on'); gLand.selectAll('.c').classed('
 function drawMarkers() {
   if (!W) return;
   const u = U(Math.min(year, 2026));
-  const near = EVENTS.filter(e => e.id === sel || (Math.abs(U(e.year) - u) < 0.025 && e.year <= year + 5));
+  const ok = e => !themes.length || (e.themes || []).some(t => themes.includes(t));
+  const near = EVENTS.filter(e => e.id === sel || (ok(e) && Math.abs(U(e.year) - u) < 0.025 && e.year <= year + 5));
   const pts = near.map(e => ({ e, p: proj([e.lon, e.lat]) })).filter(d => d.p);
   gMk.selectAll('g.m').data(pts, d => d.e.id).join(
     enter => { const g = enter.append('g').attr('class', 'm'); g.append('circle').attr('class', 'mk'); return g; }
@@ -151,6 +152,7 @@ addEventListener('hm:select', e => {
 });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawLand);
 new MutationObserver(drawLand).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+addEventListener('hm:filter', e => { themes = e.detail.themes; drawMarkers(); });
 const ro = new ResizeObserver(size); ro.observe(box);
 
 await setYear(1492);

@@ -1,6 +1,9 @@
 // Данные загружаются из data/*.json — правьте их, а не этот файл.
 const get=p=>fetch(p).then(r=>{if(!r.ok)throw new Error(p+": "+r.status);return r.json()});
-const [RG,EV,ER]=await Promise.all([get("data/regions.json"),get("data/events.json"),get("data/eras.json")]);
+const [RG,EV,ER,TH]=await Promise.all([get("data/regions.json"),get("data/events.json"),get("data/eras.json"),get("data/themes.json")]);
+const THN=Object.fromEntries(TH.map(t=>[t.id,t]));
+const themeOn=new Set();
+const vis=e=>!themeOn.size||e.themes.some(t=>themeOn.has(t));
 const R=RG.map(r=>({id:r.id,n:r.name,c:r.color}));
 const RI=Object.fromEntries(R.map((r,i)=>[r.id,i]));
 const E=EV.map(e=>({id:e.id,y:e.year,r:e.region,t:e.title,d:e.date,s:e.text,imp:e.impact.includes("world")?R.map(x=>x.id):e.impact,eff:e.effects,conf:e.confidence,src:e.sources||[],themes:e.themes||[],pl:e.place||''}));
@@ -48,7 +51,7 @@ function draw(){
   pos={};
   const rows=R.map(()=>[-1e9,-1e9,-1e9]);
   ctx.font='600 12px Manrope,sans-serif';
-  const sorted=[...E].sort((a,b)=>a.y-b.y),lab={};
+  const sorted=E.filter(vis).sort((a,b)=>a.y-b.y),lab={};
   for(const e of sorted){const li=RI[e.r],x=X(e.y),rw=rows[li];
     const tw=ctx.measureText(e.t).width;
     let k=rw.findIndex(end=>x>end);let label=k>=0;
@@ -58,7 +61,7 @@ function draw(){
     rw[k]=label?x+14+tw+8:Math.max(rw[k],x+9)}
   // связи
   const rel=S?new Set([S.id,...S.eff,...S.cause]):null;
-  if(showLinks||S){for(const e of E)for(const t of e.eff){
+  if(showLinks||S){for(const e of sorted)for(const t of e.eff){if(!pos[t])continue;
     const on=S&&(e.id===S.id||t===S.id);if(S&&!on)continue;
     const p=pos[e.id],q=pos[t];if((p.x<0&&q.x<0)||(p.x>W&&q.x>W))continue;
     ctx.strokeStyle=on?(e.id===S.id?R[RI[S.r]].c:R[RI[e.r]].c):(dk?'#ffffff22':'#00000020');
@@ -97,7 +100,7 @@ function select(id,center){sel=id;if(!id){pop.classList.remove('on');draw();emit
   if(center||u<v.a||u>v.b){const s=v.b-v.a;v.a=u-s*.45;v.b=v.a+s;clamp()}
   const chip=r=>`<span class="chip" style="background:${R[RI[r]].c}">${esc(R[RI[r]].n)}</span>`;
   const rel=(arr,t)=>arr.length?`<div class="t">${t}</div><div class="rel">${arr.map(i=>`<button data-id="${i}"><b>${esc(EI[i].d)}</b> · ${esc(EI[i].t)}</button>`).join('')}</div>`:'';
-  pc.innerHTML=`<div class="d">${esc(e.d)} · ${esc(R[RI[e.r]].n)}${CONF[e.conf]?` · ${CONF[e.conf]}`:''}</div><h2>${esc(e.t)}</h2>${e.pl?`<div class="pl">Место: ${esc(e.pl)}</div>`:''}<p>${esc(e.s)}</p>
+  pc.innerHTML=`<div class="d">${esc(e.d)} · ${esc(R[RI[e.r]].n)}${CONF[e.conf]?` · ${CONF[e.conf]}`:''}</div><h2>${esc(e.t)}</h2>${e.pl?`<div class="pl">Место: ${esc(e.pl)}</div>`:''}<div class="th">${e.themes.map(t=>`<span>${esc(THN[t]?.name||t)}</span>`).join('')}</div><p>${esc(e.s)}</p>
    <div class="t">Затронуло</div><div class="chips">${e.imp.length===R.length?'<span class="chip" style="background:var(--acc)">Весь мир</span>':e.imp.map(chip).join('')}</div>
    ${rel(e.cause,'Причины и предпосылки')}${rel(e.eff,'Повлияло на')}
    <div class="t">Источники</div>${e.src.length?`<ul class="src">${e.src.map(x=>`<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a></li>`).join('')}</ul>`:'<div class="nos">Источник ещё не добавлен</div>'}`;
@@ -130,7 +133,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();if(Math.abs(e.deltaX)>Math.ab
 function tap(x,y){
   if(y<26){curYear=yearAt(x);draw();emit('hm:year',{year:curYear});return}
   if(y>=26&&y<=50){for(const [,a,b] of ERAS)if(x>=X(a)&&x<=X(b)){const ua=U(a),ub=U(b),m=(ub-ua)*.04;v.a=ua-m;v.b=ub+m;clamp();draw();if(sel)place();return}}
-  let best=null,bd=22*22;for(const e of E){const p=pos[e.id];const d=(p.x-x)**2+(p.y-y)**2;if(d<bd){bd=d;best=e.id}}
+  let best=null,bd=22*22;for(const e of E){const p=pos[e.id];if(!p)continue;const d=(p.x-x)**2+(p.y-y)**2;if(d<bd){bd=d;best=e.id}}
   select(best===sel?null:best)}
 
 $('#zi').onclick=()=>zoomAt(.6,W/2);$('#zo').onclick=()=>zoomAt(1/.6,W/2);
@@ -141,6 +144,12 @@ $('#q').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const q=e.targe
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='Escape')select(null);
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){const s=v.b-v.a,d=(e.key==='ArrowLeft'?-.1:.1)*s;v.a+=d;v.b+=d;clamp();draw();if(sel)place()}});
 
+const tbox=$('#themes');
+function renderThemes(){tbox.innerHTML=TH.map(t=>`<button data-t="${t.id}" aria-pressed="${themeOn.has(t.id)}"><i style="background:${t.color}"></i>${esc(t.name)}</button>`).join('')+(themeOn.size?'<button class="reset" data-t="">Все темы</button>':'')}
+tbox.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const t=b.dataset.t;
+  if(!t)themeOn.clear();else themeOn.has(t)?themeOn.delete(t):themeOn.add(t);
+  renderThemes();if(sel&&!vis(EI[sel]))select(null);draw();dispatchEvent(new CustomEvent('hm:filter',{detail:{themes:[...themeOn]}}))});
+renderThemes();
 const h=window.claude?.hot;
 h?.snapshot?.(()=>({a:v.a,b:v.b,sel,showLinks}));
 const boot=d=>{if(d&&typeof d.a==='number'){v={a:d.a,b:d.b};showLinks=d.showLinks!==false;$('#links').setAttribute('aria-pressed',showLinks);size();if(d.sel&&EI[d.sel])select(d.sel)}};

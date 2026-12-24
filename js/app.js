@@ -3,7 +3,7 @@ const get=p=>fetch(p).then(r=>{if(!r.ok)throw new Error(p+": "+r.status);return 
 const [RG,EV,ER]=await Promise.all([get("data/regions.json"),get("data/events.json"),get("data/eras.json")]);
 const R=RG.map(r=>({id:r.id,n:r.name,c:r.color}));
 const RI=Object.fromEntries(R.map((r,i)=>[r.id,i]));
-const E=EV.map(e=>({id:e.id,y:e.year,r:e.region,t:e.title,d:e.date,s:e.text,imp:e.impact.includes("world")?R.map(x=>x.id):e.impact,eff:e.effects,conf:e.confidence,src:e.sources||[],themes:e.themes||[]}));
+const E=EV.map(e=>({id:e.id,y:e.year,r:e.region,t:e.title,d:e.date,s:e.text,imp:e.impact.includes("world")?R.map(x=>x.id):e.impact,eff:e.effects,conf:e.confidence,src:e.sources||[],themes:e.themes||[],pl:e.place||''}));
 const EI=Object.fromEntries(E.map(e=>[e.id,e]));
 E.forEach(e=>e.cause=[]);E.forEach(e=>e.eff.forEach(i=>EI[i]&&EI[i].cause.push(e.id)));
 const CONF={approximate:'дата приблизительна',disputed:'есть разные версии'};
@@ -12,7 +12,7 @@ const L0=Math.log10(12050),L1=Math.log10(24);
 const U=y=>(L0-Math.log10(2050-y))/(L0-L1);
 const $=s=>document.querySelector(s);
 const cv=$('#cv'),ctx=cv.getContext('2d'),pop=$('#pop'),pc=$('#pc');
-let W=0,H=0,dpr=1,v={a:-.01,b:1.01},sel=null,showLinks=true,pos={};
+let curYear=window.hmYear??null,W=0,H=0,dpr=1,v={a:-.01,b:1.01},sel=null,showLinks=true,pos={};
 const TOP=58;
 const X=y=>(U(y)-v.a)/(v.b-v.a)*W;
 const fmt=y=>y<0?`${-y} до н.э.`:`${y}`;
@@ -73,6 +73,8 @@ function draw(){
     if(e.id===sel){ctx.beginPath();ctx.arc(x,y,12,0,7);ctx.strokeStyle=c;ctx.stroke()}
     if(lab[e.id]||(rel&&rel.has(e.id))){ctx.fillStyle=ink;ctx.textAlign='left';ctx.font=(e.id===sel?'700 ':'600 ')+'12px Manrope,sans-serif';ctx.fillText(e.t,x+11,y)}
     ctx.globalAlpha=1}
+  // текущий год карты
+  if(curYear!=null){const x=X(curYear);if(x>=0&&x<=W){ctx.strokeStyle=dk?'#ffb454':'#c2410c';ctx.lineWidth=2;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(x,26);ctx.lineTo(x,H);ctx.stroke();ctx.setLineDash([])}}
   // названия регионов
   ctx.font='700 12px Manrope,sans-serif';ctx.textAlign='left';
   R.forEach((r,i)=>{const y=TOP+i*lh+12,tw=ctx.measureText(r.n).width;
@@ -90,16 +92,20 @@ function clamp(){let s=v.b-v.a;s=Math.min(Math.max(s,.003),1.02);if(v.a<-.01)v.a
 function zoomAt(f,px){const u=v.a+px/W*(v.b-v.a),s=(v.b-v.a)*f;v.a=u-px/W*s;v.b=v.a+s;clamp();draw();if(sel)place()}
 
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function select(id,center){sel=id;if(!id){pop.classList.remove('on');draw();return}
+function select(id,center){sel=id;if(!id){pop.classList.remove('on');draw();emit('hm:select',{id:null});return}
   const e=EI[id],u=U(e.y);
   if(center||u<v.a||u>v.b){const s=v.b-v.a;v.a=u-s*.45;v.b=v.a+s;clamp()}
   const chip=r=>`<span class="chip" style="background:${R[RI[r]].c}">${esc(R[RI[r]].n)}</span>`;
   const rel=(arr,t)=>arr.length?`<div class="t">${t}</div><div class="rel">${arr.map(i=>`<button data-id="${i}"><b>${esc(EI[i].d)}</b> · ${esc(EI[i].t)}</button>`).join('')}</div>`:'';
-  pc.innerHTML=`<div class="d">${esc(e.d)} · ${esc(R[RI[e.r]].n)}${CONF[e.conf]?` · ${CONF[e.conf]}`:''}</div><h2>${esc(e.t)}</h2><p>${esc(e.s)}</p>
+  pc.innerHTML=`<div class="d">${esc(e.d)} · ${esc(R[RI[e.r]].n)}${CONF[e.conf]?` · ${CONF[e.conf]}`:''}</div><h2>${esc(e.t)}</h2>${e.pl?`<div class="pl">Место: ${esc(e.pl)}</div>`:''}<p>${esc(e.s)}</p>
    <div class="t">Затронуло</div><div class="chips">${e.imp.length===R.length?'<span class="chip" style="background:var(--acc)">Весь мир</span>':e.imp.map(chip).join('')}</div>
    ${rel(e.cause,'Причины и предпосылки')}${rel(e.eff,'Повлияло на')}
    <div class="t">Источники</div>${e.src.length?`<ul class="src">${e.src.map(x=>`<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a></li>`).join('')}</ul>`:'<div class="nos">Источник ещё не добавлен</div>'}`;
-  pop.classList.add('on');draw();place()}
+  pop.classList.add('on');curYear=e.y;draw();place();emit('hm:select',{id,year:e.y})}
+function emit(n,d){dispatchEvent(new CustomEvent(n,{detail:{...d,from:'timeline'}}))}
+const yearAt=x=>{const u=v.a+x/W*(v.b-v.a);return Math.round(2050-10**(L0-u*(L0-L1)))};
+addEventListener('hm:year',e=>{if(e.detail.from==='timeline')return;curYear=e.detail.year;draw()});
+addEventListener('hm:pick',e=>select(e.detail.id,true));
 function place(){const p=pos[sel];if(!p)return;const pw=pop.offsetWidth,ph=pop.offsetHeight;
   let x=p.x+16,y=p.y-20;if(x+pw>W-10)x=p.x-pw-16;if(x<10)x=10;if(y+ph>H-10)y=H-ph-10;if(y<TOP)y=TOP;
   pop.style.left=x+'px';pop.style.top=y+'px'}
@@ -122,6 +128,7 @@ function end(e){if(!pts.has(e.pointerId))return;const was=g;pts.delete(e.pointer
 cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
 cv.addEventListener('wheel',e=>{e.preventDefault();if(Math.abs(e.deltaX)>Math.abs(e.deltaY)){const s=v.b-v.a;v.a+=e.deltaX/W*s;v.b=v.a+s;clamp();draw();if(sel)place()}else zoomAt(Math.exp(e.deltaY*.0015),e.offsetX)},{passive:false});
 function tap(x,y){
+  if(y<26){curYear=yearAt(x);draw();emit('hm:year',{year:curYear});return}
   if(y>=26&&y<=50){for(const [,a,b] of ERAS)if(x>=X(a)&&x<=X(b)){const ua=U(a),ub=U(b),m=(ub-ua)*.04;v.a=ua-m;v.b=ub+m;clamp();draw();if(sel)place();return}}
   let best=null,bd=22*22;for(const e of E){const p=pos[e.id];const d=(p.x-x)**2+(p.y-y)**2;if(d<bd){bd=d;best=e.id}}
   select(best===sel?null:best)}

@@ -10,7 +10,7 @@
 </head>
 <body>
 <header>
-  <h1>Карта истории человечества<small>Дорожки — регионы, слева направо — время. Нажмите на событие или эпоху. Прототип: 56 ключевых событий с источниками.</small></h1>
+  <h1>Карта истории человечества<small>Сверху — карта мира на выбранный год, снизу — лента событий по регионам. Нажмите на событие, страну или эпоху.</small></h1>
   <div class="bar">
     <input id="q" type="search" placeholder="Найти событие…" aria-label="Поиск события">
     <button id="links" aria-pressed="true">Связи</button>
@@ -19,10 +19,22 @@
     <button id="all">Вся история</button>
   </div>
 </header>
+<section id="mapbox" aria-label="Историческая карта">
+  <div id="map"></div>
+  <div id="mapctl">
+    <div id="yr"><b id="yrv">1492</b><span id="yrs"></span></div>
+    <input id="slider" type="range" min="0" max="1000" step="1" aria-label="Год на карте">
+  </div>
+  <div id="tip" role="status"></div>
+  <a id="mapsrc" href="https://github.com/aourednik/historical-basemaps" target="_blank" rel="noopener">Границы: historical-basemaps (A. Ourednik), GPL-3.0</a>
+</section>
 <div id="stage">
   <canvas id="cv" aria-label="Лента истории"></canvas>
   <div id="pop" role="dialog"><button id="x" aria-label="Закрыть">×</button><div id="pc"></div></div>
 </div>
+<script src="js/vendor/d3.min.js"></script>
+<script src="js/vendor/topojson-client.min.js"></script>
 <script type="module" src="js/app.js"></script>
+<script type="module" src="js/map.js"></script>
 </body>
 </html>

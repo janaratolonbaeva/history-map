@@ -3,9 +3,11 @@ const get=p=>fetch(p).then(r=>{if(!r.ok)throw new Error(p+": "+r.status);return 
 const [RG,EV,ER,TH]=await Promise.all([get("data/regions.json"),get("data/events.json"),get("data/eras.json"),get("data/themes.json")]);
 const THN=Object.fromEntries(TH.map(t=>[t.id,t]));
 const themeOn=new Set();
-const vis=e=>!themeOn.size||e.themes.some(t=>themeOn.has(t));
+let focus=null;
+const vis=e=>(!focus||e.r===focus)&&(!themeOn.size||e.themes.some(t=>themeOn.has(t)));
 const R=RG.map(r=>({id:r.id,n:r.name,c:r.color}));
 const RI=Object.fromEntries(R.map((r,i)=>[r.id,i]));
+let LN=R,LI=RI;   // видимые дорожки: все или одна (режим региона)
 const E=EV.map(e=>({id:e.id,y:e.year,r:e.region,t:e.title,d:e.date,s:e.text,imp:e.impact.includes("world")?R.map(x=>x.id):e.impact,eff:e.effects,conf:e.confidence,src:e.sources||[],themes:e.themes||[],pl:e.place||''}));
 const EI=Object.fromEntries(E.map(e=>[e.id,e]));
 E.forEach(e=>e.cause=[]);E.forEach(e=>e.eff.forEach(i=>EI[i]&&EI[i].cause.push(e.id)));
@@ -34,9 +36,9 @@ function draw(){
   if(!W)return;
   const dk=isDark(),ink=dk?'#eef1f8':'#141824',mut=dk?'#9aa3b8':'#5b6172',ln=dk?'#27304a':'#d9d4c8',bg=dk?'#0d1220':'#f4f1ea',alt=dk?'#111829':'#ece8de';
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
-  const lh=(H-TOP)/R.length,S=sel&&EI[sel];
+  const lh=(H-TOP)/LN.length,S=sel&&EI[sel],NR=focus?Math.max(3,Math.min(8,Math.floor(lh/26))):3;
   // дорожки
-  R.forEach((r,i)=>{ctx.fillStyle=i%2?alt:bg;ctx.fillRect(0,TOP+i*lh,W,lh);
+  LN.forEach((r,i)=>{ctx.fillStyle=i%2?alt:bg;ctx.fillRect(0,TOP+i*lh,W,lh);
     if(S&&S.imp.includes(r.id)){ctx.fillStyle=S?R[RI[S.r]].c+'26':'';ctx.fillRect(0,TOP+i*lh,W,lh)}});
   // шкала
   ctx.font='600 11px Manrope,sans-serif';ctx.textBaseline='middle';
@@ -49,14 +51,14 @@ function draw(){
     const tw=ctx.measureText(n).width;if(tw+10<x1-x0)ctx.fillText(n,(x0+x1)/2,38)});
   // события: раскладка по рядам
   pos={};
-  const rows=R.map(()=>[-1e9,-1e9,-1e9]);
+  const rows=LN.map(()=>Array(NR).fill(-1e9));
   ctx.font='600 12px Manrope,sans-serif';
   const sorted=E.filter(vis).sort((a,b)=>a.y-b.y),lab={};
-  for(const e of sorted){const li=RI[e.r],x=X(e.y),rw=rows[li];
+  for(const e of sorted){const li=LI[e.r],x=X(e.y),rw=rows[li];
     const tw=ctx.measureText(e.t).width;
     let k=rw.findIndex(end=>x>end);let label=k>=0;
     if(k<0)k=rw.indexOf(Math.min(...rw));
-    const y=TOP+li*lh+lh*(.28+k*.24);
+    const y=TOP+li*lh+lh*(.28+k*.72/NR);
     pos[e.id]={x,y};lab[e.id]=label&&x+12+tw<W+200;
     rw[k]=label?x+14+tw+8:Math.max(rw[k],x+9)}
   // связи
@@ -80,7 +82,7 @@ function draw(){
   if(curYear!=null){const x=X(curYear);if(x>=0&&x<=W){ctx.strokeStyle=dk?'#ffb454':'#c2410c';ctx.lineWidth=2;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(x,26);ctx.lineTo(x,H);ctx.stroke();ctx.setLineDash([])}}
   // названия регионов
   ctx.font='700 12px Manrope,sans-serif';ctx.textAlign='left';
-  R.forEach((r,i)=>{const y=TOP+i*lh+12,tw=ctx.measureText(r.n).width;
+  LN.forEach((r,i)=>{const y=TOP+i*lh+12,tw=ctx.measureText(r.n).width;
     ctx.fillStyle=dk?'#0d1220e0':'#f4f1eae6';ctx.fillRect(4,y-9,tw+22,18);
     ctx.fillStyle=r.c;ctx.beginPath();ctx.arc(13,y,4,0,7);ctx.fill();ctx.fillStyle=ink;ctx.fillText(r.n,22,y)});
 }
@@ -95,7 +97,7 @@ function clamp(){let s=v.b-v.a;s=Math.min(Math.max(s,.003),1.02);if(v.a<-.01)v.a
 function zoomAt(f,px){const u=v.a+px/W*(v.b-v.a),s=(v.b-v.a)*f;v.a=u-px/W*s;v.b=v.a+s;clamp();draw();if(sel)place()}
 
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function select(id,center){sel=id;if(!id){pop.classList.remove('on');draw();emit('hm:select',{id:null});return}
+function select(id,center){if(id&&focus&&EI[id].r!==focus){setFocus(null);dispatchEvent(new CustomEvent('hm:region',{detail:{id:null,from:'timeline'}}))}sel=id;if(!id){pop.classList.remove('on');draw();emit('hm:select',{id:null});return}
   const e=EI[id],u=U(e.y);
   if(center||u<v.a||u>v.b){const s=v.b-v.a;v.a=u-s*.45;v.b=v.a+s;clamp()}
   const chip=r=>`<span class="chip" style="background:${R[RI[r]].c}">${esc(R[RI[r]].n)}</span>`;
@@ -109,6 +111,14 @@ function emit(n,d){dispatchEvent(new CustomEvent(n,{detail:{...d,from:'timeline'
 const yearAt=x=>{const u=v.a+x/W*(v.b-v.a);return Math.round(2050-10**(L0-u*(L0-L1)))};
 addEventListener('hm:year',e=>{if(e.detail.from==='timeline')return;curYear=e.detail.year;draw()});
 addEventListener('hm:pick',e=>select(e.detail.id,true));
+// режим «регион»: одна дорожка во всю высоту, только события региона
+function setFocus(id){focus=id||null;LN=focus?R.filter(r=>r.id===focus):R;LI=Object.fromEntries(LN.map((r,i)=>[r.id,i]));
+  if(focus){const ys=E.filter(vis).map(e=>U(e.y));if(ys.length){const a=Math.min(...ys),b=Math.max(...ys),m=(b-a)*.05+.01;v={a:a-m,b:b+m};clamp()}}
+  if(sel&&!vis(EI[sel]))select(null);renderRegs();draw();if(sel)place()}
+const rbox=$('#regs');
+function renderRegs(){rbox.innerHTML=`<button data-r="" aria-pressed="${!focus}">Весь мир</button>`+R.map(r=>`<button data-r="${r.id}" aria-pressed="${focus===r.id}"><i style="background:${r.c}"></i>${esc(r.n)}</button>`).join('')}
+rbox.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const r=b.dataset.r||null;if(r===focus)return;setFocus(r);dispatchEvent(new CustomEvent('hm:region',{detail:{id:r,from:'timeline'}}))});
+renderRegs();
 function place(){const p=pos[sel];if(!p)return;const pw=pop.offsetWidth,ph=pop.offsetHeight;
   let x=p.x+16,y=p.y-20;if(x+pw>W-10)x=p.x-pw-16;if(x<10)x=10;if(y+ph>H-10)y=H-ph-10;if(y<TOP)y=TOP;
   pop.style.left=x+'px';pop.style.top=y+'px'}

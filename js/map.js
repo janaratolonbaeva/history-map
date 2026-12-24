@@ -4,9 +4,14 @@
 //   hm:year   {year}      — меняется год (ползунок карты или клик по шкале ленты)
 //   hm:pick   {id}        — на карте нажали на точку события → лента открывает карточку
 const get = p => fetch(p).then(r => { if (!r.ok) throw new Error(p + ': ' + r.status); return r.json(); });
-const [INDEX, EVENTS, REGIONS, RU] = await Promise.all([
-  get('data/maps/index.json'), get('data/events.json'), get('data/regions.json'), get('data/names_ru.json')
+const [INDEX, EVENTS, REGIONS, RU, POL] = await Promise.all([
+  get('data/maps/index.json'), get('data/events.json'), get('data/regions.json'), get('data/names_ru.json'),
+  get('data/polities.json').catch(() => ({}))
 ]);
+const EV = Object.fromEntries(EVENTS.map(e => [e.id, e]));
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Карточка государства/народа по названию из набора карт; «same» — ссылка на общую карточку
+const polity = n => { const p = POL[n]; if (!p) return null; return p.same ? { ...POL[p.same], note: p.note } : p; };
 const COLOR = Object.fromEntries(REGIONS.map(r => [r.id, r.color]));
 
 // Та же шкала времени, что и у ленты: древность сжата, новое время растянуто
@@ -88,14 +93,23 @@ function drawLand() {
   gLand.selectAll('path').data(features).join('path')
     .attr('class', 'c').attr('d', path).attr('fill', fill)
     .on('click', (ev, f) => { ev.stopPropagation(); showTip(f, ev.currentTarget); });
-  const big = features.filter(f => f.properties.NAME && path.area(f) > 2200)
-    .sort((a, b) => path.area(b) - path.area(a)).slice(0, 40);
-  gLbl.selectAll('text').data(big, f => f.properties.NAME).join('text')
+  for (const f of features) { f._a = path.area(f); f._c = path.centroid(f); }
+  labels();
+  hideTip();
+}
+
+// Подписи: самые крупные области, видимые в окне при текущем масштабе (чем ближе — тем больше подписей)
+function labels() {
+  if (!W) return;
+  const t = d3.zoomTransform(svg.node());
+  const inView = f => { const [x, y] = t.apply(f._c); return x > 0 && x < W && y > 0 && y < H - 60; };
+  const big = features.filter(f => f.properties.NAME && f._a * k * k > 2200 && isFinite(f._c[0]) && inView(f))
+    .sort((a, b) => b._a - a._a).slice(0, 40);
+  gLbl.selectAll('text').data(big, f => f.properties.NAME + f._c).join('text')
     .attr('class', 'lbl')
-    .attr('transform', f => { const [x, y] = path.centroid(f); return `translate(${x},${y})`; })
+    .attr('transform', f => `translate(${f._c[0]},${f._c[1]})`)
     .style('font-size', `${11 / k}px`).style('stroke-width', `${3 / k}px`)
     .text(f => { const n = ruName(f.properties.NAME); return n.length > 26 ? n.slice(0, 25) + '…' : n; });
-  hideTip();
 }
 
 function showTip(f, el) {
@@ -103,19 +117,62 @@ function showTip(f, el) {
   const p = f.properties, n = p.NAME;
   if (!n) { tip.innerHTML = 'Нет данных о государстве или народе'; tip.classList.add('on'); return; }
   const owner = p.SUBJECTO && p.SUBJECTO !== n ? p.SUBJECTO : p.PARTOF && p.PARTOF !== n ? p.PARTOF : null;
-  tip.innerHTML = `<b></b>${RU[n] ? '' : '<small>название пока не переведено</small>'}${owner ? '<small class="o"></small>' : ''}<small>карта на ${fmt(snapshotFor(year).year)}</small>`;
-  tip.querySelector('b').textContent = ruName(n);
-  if (owner) tip.querySelector('.o').textContent = 'В составе / под властью: ' + ruName(owner);
-  tip.classList.add('on');
+  const c = polity(n);
+  const own = owner ? `<small>В составе / под властью: ${esc(ruName(owner))}</small>` : '';
+  const when = `<small>карта на ${fmt(snapshotFor(year).year)}</small>`;
+  curF = f;
+  if (!c) {
+    tip.className = 'on';
+    tip.innerHTML = `<b>${esc(ruName(n))}</b>${RU[n] ? '' : '<small>название пока не переведено</small>'}${own}${when}<small>Подробной карточки пока нет</small><button class="zoomin">Приблизить</button>`;
+    return;
+  }
+  const evs = (c.events || []).filter(i => EV[i]).sort((a, b) => EV[a].year - EV[b].year);
+  tip.className = 'on card';
+  tip.innerHTML = `<button class="cx" aria-label="Закрыть">×</button><div class="k">${esc(c.kind || '')} · ${esc(c.years || '')}</div><h3>${esc(c.ru || ruName(n))}</h3>${own}${when}`
+    + (c.note ? `<div class="note">${esc(c.note)}</div>` : '') + `<p>${esc(c.text)}</p>`
+    + (evs.length ? `<div class="t">События</div><div class="rel">${evs.map(i => `<button data-id="${i}"><b>${esc(EV[i].date)}</b> · ${esc(EV[i].title)}</button>`).join('')}</div>` : '')
+    + `<div class="t">Источники</div>${(c.sources || []).length ? `<ul>${c.sources.map(x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a></li>`).join('')}</ul>` : '<small>Источник ещё не добавлен</small>'}`
+    + `<button class="zoomin">Приблизить</button>`;
 }
-function hideTip() { tip.classList.remove('on'); gLand.selectAll('.c').classed('on', false); }
+function hideTip() { tip.className = ''; curF = null; gLand.selectAll('.c').classed('on', false); }
+let curF = null;
+tip.addEventListener('click', ev => {
+  ev.stopPropagation();
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.id) dispatchEvent(new CustomEvent('hm:pick', { detail: { id: b.dataset.id } }));
+  else if (b.classList.contains('cx')) hideTip();
+  else if (b.classList.contains('zoomin') && curF) { const f = curF; hideTip(); zoomToBounds(path.bounds(f)); }
+});
+
+// Масштаб «мир → регион → страна»: подогнать окно под прямоугольник на карте
+function zoomToBounds([[x0, y0], [x1, y1]], maxK = 14) {
+  const h = H - 104, kk = Math.min(maxK, Math.max(1, 0.9 / Math.max((x1 - x0) / W, (y1 - y0) / h)));
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  svg.transition().duration(750).call(zoom.transform, d3.zoomIdentity.translate(W / 2 - cx * kk, h / 2 - cy * kk).scale(kk));
+}
+function regionBounds(id) {
+  const r = REGIONS.find(x => x.id === id); if (!r || !r.bbox) return null;
+  const [w, s, e, n] = r.bbox, pts = [];
+  for (let i = 0; i <= 8; i++) { const lo = w + (e - w) * i / 8; pts.push(proj([lo, s]), proj([lo, n])); }
+  for (let i = 0; i <= 8; i++) { const la = s + (n - s) * i / 8; pts.push(proj([w, la]), proj([e, la])); }
+  const ok = pts.filter(Boolean);
+  return [[d3.min(ok, p => p[0]), d3.min(ok, p => p[1])], [d3.max(ok, p => p[0]), d3.max(ok, p => p[1])]];
+}
+let region = null;
+addEventListener('hm:region', e => {
+  region = e.detail.id; hideTip();
+  const b = region && regionBounds(region);
+  if (b) zoomToBounds(b, 6); else svg.transition().duration(750).call(zoom.transform, d3.zoomIdentity);
+  drawMarkers();
+});
 
 // События «рядом» с выбранным годом: окно по той же сжатой шкале, плюс выбранное событие
 function drawMarkers() {
   if (!W) return;
   const u = U(Math.min(year, 2026));
   const ok = e => !themes.length || (e.themes || []).some(t => themes.includes(t));
-  const near = EVENTS.filter(e => e.id === sel || (ok(e) && Math.abs(U(e.year) - u) < 0.025 && e.year <= year + 5));
+  const win = region ? 0.05 : 0.025;   // в режиме региона окно шире: событий меньше, а места больше
+  const near = EVENTS.filter(e => e.id === sel || (ok(e) && (!region || e.region === region) && Math.abs(U(e.year) - u) < win && e.year <= year + 5));
   const pts = near.map(e => ({ e, p: proj([e.lon, e.lat]) })).filter(d => d.p);
   gMk.selectAll('g.m').data(pts, d => d.e.id).join(
     enter => { const g = enter.append('g').attr('class', 'm'); g.append('circle').attr('class', 'mk'); return g; }
@@ -133,7 +190,7 @@ const zoom = d3.zoom().scaleExtent([1, 14]).on('zoom', ev => {
   k = ev.transform.k; root.attr('transform', ev.transform);
   gLbl.selectAll('text').style('font-size', `${11 / k}px`).style('stroke-width', `${3 / k}px`);
   drawMarkers();
-});
+}).on('end', labels);
 svg.call(zoom).on('click', hideTip);
 
 function flyTo(e) {

@@ -11,7 +11,7 @@
 </head>
 <body>
 <header>
-  <h1>Карта истории человечества<small>Сверху — карта мира на выбранный год, снизу — лента событий по регионам. Нажмите на событие, страну или эпоху.</small></h1>
+  <h1>Карта истории человечества<small>Сверху — карта мира на выбранный год, снизу — лента событий по регионам. Выберите регион, нажмите на событие, страну или эпоху.</small></h1>
   <div class="bar">
     <input id="q" type="search" placeholder="Найти событие…" aria-label="Поиск события">
     <button id="links" aria-pressed="true">Связи</button>
@@ -19,6 +19,7 @@
     <button id="zi" aria-label="Приблизить">+</button>
     <button id="all">Вся история</button>
   </div>
+  <div id="regs" class="chips" role="group" aria-label="Регион"></div>
   <div id="themes" class="chips" role="group" aria-label="Фильтр по темам"></div>
 </header>
 <section id="mapbox" aria-label="Историческая карта">

@@ -52,10 +52,25 @@ h1 small{display:block;font:400 13px/1.4 Manrope,sans-serif;color:var(--muted);m
 #tip small{display:block;color:var(--muted);font-size:12px}
 #mapsrc{position:absolute;right:8px;bottom:4px;font-size:11px;color:var(--muted)}
 #pop .pl{font-size:13px;color:var(--muted);margin:-4px 0 8px}
-#themes{flex-basis:100%;display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
-#themes button{flex:none;height:34px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--panel);font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px}
-#themes button i{width:9px;height:9px;border-radius:50%;display:inline-block}
-#themes button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#regs,#themes{flex-basis:100%;display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+#regs button,#themes button{flex:none;height:34px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--panel);font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px}
+#regs button i,#themes button i{width:9px;height:9px;border-radius:50%;display:inline-block}
+#regs button[aria-pressed=true],#themes button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #themes .reset{color:var(--muted)}
 #pop .th{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
 #pop .th span{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line)}
+
+#tip{max-height:calc(100% - 120px);overflow:auto}
+#tip.card{max-width:min(360px,calc(100% - 20px));padding:12px 14px}
+#tip .k{font-size:12px;color:var(--muted);font-weight:600}
+#tip h3{font:700 16px/1.25 Unbounded,sans-serif;margin:2px 0 6px;padding-right:22px}
+#tip p{margin:0 0 8px;font-size:14px}
+#tip .note{font-size:13px;color:var(--muted);font-style:italic;margin-bottom:6px}
+#tip .t{font-size:12px;color:var(--muted);margin:8px 0 4px}
+#tip .rel{display:flex;flex-direction:column;gap:4px}
+#tip .rel button,#tip .zoomin{text-align:left;border:1px solid var(--line);background:transparent;border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer;min-height:36px;color:inherit}
+#tip .zoomin{margin-top:8px;font-weight:600}
+#tip ul{margin:0;padding-left:18px;font-size:13px}
+#tip a{color:var(--acc)}
+#tip .cx{position:absolute;top:6px;right:6px;border:0;background:transparent;font-size:20px;cursor:pointer;color:var(--muted);width:32px;height:32px}
+@media(max-width:640px){#tip.card{left:8px;right:8px;max-width:none;top:8px}}

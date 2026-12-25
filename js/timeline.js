@@ -1,5 +1,5 @@
 // Вкладка «Хронология»: лента событий по регионам (canvas), связи «причина → следствие».
-import { REGIONS, EVENTS, ERAS, EV, PP, RG, CN, TH, S, $, esc, on, select, setYear, passE, isDark, filtersActive, booksMatching, bookHTML, lifespan, dayEvent } from './core.js?v=202612252103';
+import { REGIONS, EVENTS, ERAS, EV, PP, RG, CN, TH, S, $, esc, on, select, setYear, passE, isDark, filtersActive, booksMatching, bookHTML, lifespan, dayEvent } from './core.js?v=202612252107';
 
 const R = REGIONS.map(r => ({ id: r.id, n: r.name, c: r.color }));
 const RI = Object.fromEntries(R.map((r, i) => [r.id, i]));
@@ -172,7 +172,7 @@ function dayCard(es) {
     <div class="dk">Событие дня · ${new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}</div>
     <h4>${esc(e.title)} <small>${esc(e.date)}</small></h4>
     <p>${esc(firstSentence(e.text))}</p>
-    <div class="dbtn"><button data-day="${e.id}">Подробнее</button><button id="dRand">🎲 Случайное событие</button><button id="dQuiz">🎯 Игра «Угадай год»</button></div>
+    <div class="dbtn"><button data-day="${e.id}">Подробнее</button><button id="dRand">🎲 Случайное событие</button><button id="dQuiz">🎯 Игра «Угадай год»</button><button id="dOrder">🧩 Игра «Расставь по порядку»</button></div>
   </section>`;
 }
 function goToCard(id) {
@@ -213,6 +213,7 @@ function renderList() {
 elist.addEventListener('click', e => {
   const d = e.target.closest('[data-day]'); if (d) return goToCard(d.dataset.day);
   if (e.target.closest('#dQuiz')) return startQuiz();
+  if (e.target.closest('#dOrder')) return startOrder();
   if (e.target.closest('#dRand')) { const es = EVENTS.filter(passE); return goToCard(es[Math.floor(Math.random() * es.length)].id); }
 });
 elist.addEventListener('click', e => { if (e.target.closest('a,.daycard')) return; const c = e.target.closest('.ecard'); if (c) select({ type: 'event', id: c.dataset.id }); });
@@ -276,16 +277,18 @@ function ask() {
 }
 function finish() {
   const r = qs.ok >= 8 ? 'Отлично! Вы знаток истории.' : qs.ok >= 5 ? 'Хороший результат!' : 'Есть куда расти — попробуйте ещё раз.';
-  quiz.querySelector('.qbody').innerHTML = `<h3>Итог: ${qs.ok} из ${qs.n}</h3><p>${r}</p><div class="qnav"><button id="qAgain">Сыграть ещё</button></div>`;
+  quiz.querySelector('.qbody').innerHTML = `<h3>Итог: ${qs.ok} из ${qs.n}</h3><p>${r}</p><div class="qnav"><button class="qshare" data-text="${esc(`Я угадал(а) ${qs.ok} из ${qs.n} в игре «Угадай год»`)}">Поделиться</button><button id="qAgain">Сыграть ещё</button></div>`;
 }
 function startQuiz() {
   const pool = EVENTS.filter(passE).sort(() => Math.random() - 0.5);
   Object.assign(qs, { n: 0, ok: 0, pool: pool.slice(0, 10) });
-  quiz.showModal(); ask();
+  quiz.dataset.game = 'year'; quiz.showModal(); ask();
 }
 quiz.addEventListener('click', ev => {
   if (ev.target === quiz || ev.target.closest('.qx')) return quiz.close();
-  if (ev.target.closest('#qAgain')) return startQuiz();
+  if (ev.target.closest('.qshare')) return share(ev.target.closest('.qshare'));
+  if (ev.target.closest('#qAgain')) return quiz.dataset.game === 'order' ? startOrder() : startQuiz();
+  if (quiz.dataset.game === 'order') return orderClick(ev);
   if (ev.target.closest('#qNext')) return ask();
   if (ev.target.closest('#qMore')) { const id = qs.cur.id; quiz.close(); return select({ type: 'event', id }); }
   const b = ev.target.closest('.qopts button'); if (!b || quiz.querySelector('.qopts.done')) return;
@@ -297,3 +300,51 @@ quiz.addEventListener('click', ev => {
   quiz.querySelector('.qres').innerHTML = `<p><b>${right ? 'Верно!' : 'Не угадали.'}</b> ${esc(e.title)} — ${esc(e.date)}.</p>
     <div class="qnav"><button id="qMore">Читать о событии</button><button id="qNext">${qs.n >= 10 ? 'Итог' : 'Дальше →'}</button></div>`;
 });
+
+// ——— поделиться результатом ———
+async function share(btn) {
+  const url = location.origin + location.pathname + '#timeline';
+  const text = btn.dataset.text + ' — «История человечества»';
+  try { if (navigator.share) { await navigator.share({ title: 'История человечества', text, url }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text + ' ' + url); btn.textContent = 'Скопировано ✓'; } catch (e) { prompt('Скопируйте ссылку:', text + ' ' + url); }
+}
+
+// ——— игра «Расставь по порядку»: 5 событий, нажимайте от самого раннего к самому позднему ———
+const og = { items: [], picked: [], round: 0, total: 0 };
+function startOrder() {
+  quiz.dataset.game = 'order'; Object.assign(og, { round: 0, total: 0 }); quiz.showModal(); orderRound();
+}
+function orderRound() {
+  const pool = EVENTS.filter(passE).sort(() => Math.random() - 0.5), items = [];
+  for (const e of pool) { if (items.every(x => Math.abs(x.year - e.year) >= 5)) items.push(e); if (items.length === 5) break; }
+  if (items.length < 3) { quiz.querySelector('.qbody').innerHTML = '<h3>Мало событий</h3><p>Для этой игры нужно больше событий — ослабьте фильтры.</p>'; return; }
+  Object.assign(og, { items, picked: [] }); og.round++; drawOrder();
+}
+function drawOrder(checked) {
+  const sorted = [...og.items].sort((a, b) => a.year - b.year);
+  quiz.querySelector('.qbody').innerHTML = `<div class="qk">Раунд ${og.round} из 3 · очки: ${og.total}</div>
+    <h3>Расставьте по порядку</h3><p class="qp">Нажимайте на события от самого раннего к самому позднему. Повторное нажатие отменяет выбор.</p>
+    <div class="olist">${(checked ? sorted : og.items).map(e => { const i = og.picked.indexOf(e.id), pos = sorted.indexOf(e);
+      const cls = checked ? (i === pos ? 'ok' : 'bad') : (i >= 0 ? 'on' : '');
+      return `<button class="oitem ${cls}" data-id="${e.id}"><span class="on">${i >= 0 ? i + 1 : ''}</span><span class="ot">${esc(e.title)}${checked ? `<small>${esc(e.date)}${i !== pos ? ` · вы поставили на ${i + 1}-е место` : ' · верно'}</small>` : ''}</span></button>`; }).join('')}</div>
+    <div class="qres">${checked ? `<p><b>${checked} из ${og.items.length}</b> на своих местах.</p>` : ''}</div>
+    <div class="qnav">${checked ? (og.round >= 3 ? '<button id="oEnd">Итог</button>' : '<button id="oNext">Следующий раунд →</button>')
+      : `<button id="oCheck" ${og.picked.length === og.items.length ? '' : 'disabled'}>Проверить</button>`}</div>`;
+}
+function orderClick(ev) {
+  if (ev.target.closest('#oNext')) return orderRound();
+  if (ev.target.closest('#oEnd')) {
+    const max = og.round * 5, r = og.total >= max * 0.8 ? 'Превосходно!' : og.total >= max * 0.5 ? 'Неплохо!' : 'Попробуйте ещё раз — с каждым разом проще.';
+    quiz.querySelector('.qbody').innerHTML = `<h3>Итог: ${og.total} из ${max}</h3><p>${r}</p><div class="qnav"><button class="qshare" data-text="${esc(`Я набрал(а) ${og.total} из ${max} в игре «Расставь по порядку»`)}">Поделиться</button><button id="qAgain">Сыграть ещё</button></div>`;
+    return;
+  }
+  if (ev.target.closest('#oCheck')) {
+    const sorted = [...og.items].sort((a, b) => a.year - b.year);
+    const right = og.picked.filter((id, i) => sorted[i].id === id).length; og.total += right;
+    return drawOrder(right || '0');
+  }
+  const b = ev.target.closest('.oitem'); if (!b || quiz.querySelector('.oitem.ok,.oitem.bad')) return;
+  const id = b.dataset.id, i = og.picked.indexOf(id);
+  if (i >= 0) og.picked.splice(i, 1); else og.picked.push(id);
+  drawOrder();
+}

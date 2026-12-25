@@ -315,3 +315,15 @@ body[data-tlmode=list] .tlbar .g,body[data-tlmode=list] .tlbar .hint{display:non
 #quiz .qres p{margin:14px 0 10px}
 #quiz .qnav{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 #quiz .qnav button:last-child{background:var(--acc);border-color:var(--acc);color:#fff}
+
+#quiz .olist{display:flex;flex-direction:column;gap:8px}
+#quiz .oitem{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid var(--line);background:var(--panel2);border-radius:12px;padding:10px 12px;font:600 15px Inter,sans-serif;color:inherit;cursor:pointer}
+#quiz .oitem .on{flex:none;width:28px;height:28px;border-radius:50%;border:2px dashed var(--line);display:grid;place-items:center;font-weight:700}
+#quiz .oitem.on .on{background:var(--acc);border:0;color:#fff}
+#quiz .oitem.ok{border-color:#2fa98c;background:color-mix(in srgb,#2fa98c 14%,var(--panel))}
+#quiz .oitem.ok .on{background:#2fa98c;border:0;color:#fff}
+#quiz .oitem.bad{border-color:#e05252;background:color-mix(in srgb,#e05252 12%,var(--panel))}
+#quiz .oitem.bad .on{background:#e05252;border:0;color:#fff}
+#quiz .oitem small{display:block;font-weight:500;font-size:12px;color:var(--muted);margin-top:2px}
+#quiz .qnav button:disabled{opacity:.45;cursor:not-allowed}
+#quiz .qnav{margin-top:12px}

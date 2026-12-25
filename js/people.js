@@ -1,5 +1,5 @@
 // Вкладка «Личности»: люди по порядку рождения, сгруппированные по эпохам.
-import { PEOPLE, ERAS, RG, CN, TH, S, $, esc, on, select, passP, lifespan, filtersActive } from './core.js?v=202612251935';
+import { PEOPLE, ERAS, RG, CN, TH, S, $, esc, on, select, passP, lifespan, filtersActive } from './core.js?v=202612251938';
 
 const list = $('#plist');
 const eraOf = y => ERAS.find(e => y >= e.from && y < e.to) || (y < ERAS[0].from ? ERAS[0] : ERAS[ERAS.length - 1]);

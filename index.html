@@ -6,7 +6,7 @@
 <title>Карта истории человечества</title>
 <meta name="description" content="Интерактивный атлас истории человечества: карта мира с историческими границами на любой год, хронология событий со связями и известные личности. Каждое событие — с источниками.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2214%22 fill=%22%23c2410c%22/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=202612251158">
+<link rel="stylesheet" href="css/style.css?v=202612251705">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
 </head>
@@ -49,6 +49,12 @@
         <button id="tlList" aria-pressed="true">Список</button>
         <button id="tlGraph" aria-pressed="false">Схема связей</button>
       </div>
+      <form id="yj" class="yj" role="search" aria-label="Перейти к дате">
+        <input id="yjIn" type="number" inputmode="numeric" min="1" max="12000" placeholder="Год" aria-label="Год">
+        <select id="yjEra" aria-label="Эра"><option value="1">н.э.</option><option value="-1">до н.э.</option></select>
+        <button type="submit">Перейти</button>
+        <select id="yjEras" aria-label="Перейти к эпохе"><option value="">Эпоха…</option></select>
+      </form>
       <span class="hint">Колёсико или щипок — масштаб, перетаскивание — сдвиг.</span>
       <button id="links" class="g" aria-pressed="true">Связи</button>
       <button id="zo" class="g" aria-label="Отдалить">−</button>
@@ -71,8 +77,8 @@
 
 <script src="js/vendor/d3.min.js"></script>
 <script src="js/vendor/topojson-client.min.js"></script>
-<script type="module" src="js/map.js?v=202612251158"></script>
-<script type="module" src="js/timeline.js?v=202612251158"></script>
-<script type="module" src="js/people.js?v=202612251158"></script>
+<script type="module" src="js/map.js?v=202612251705"></script>
+<script type="module" src="js/timeline.js?v=202612251705"></script>
+<script type="module" src="js/people.js?v=202612251705"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 // Вкладка «Хронология»: лента событий по регионам (canvas), связи «причина → следствие».
-import { REGIONS, EVENTS, ERAS, EV, PP, RG, CN, TH, S, $, esc, on, select, setYear, passE, isDark, filtersActive, booksMatching, bookHTML, lifespan } from './core.js?v=202612251158';
+import { REGIONS, EVENTS, ERAS, EV, PP, RG, CN, TH, S, $, esc, on, select, setYear, passE, isDark, filtersActive, booksMatching, bookHTML, lifespan } from './core.js?v=202612251705';
 
 const R = REGIONS.map(r => ({ id: r.id, n: r.name, c: r.color }));
 const RI = Object.fromEntries(R.map((r, i) => [r.id, i]));
@@ -178,7 +178,7 @@ function renderList() {
     ${groups.map(g => `<section class="era"><h3>${esc(g.er.name)} <small>${g.er.from < 0 ? -g.er.from + ' до н.э.' : g.er.from} — ${g.er.to < 0 ? -g.er.to + ' до н.э.' : g.er.to}</small></h3>${g.es.map(e => {
       const cn = e.countries.map(c => CN[c]?.name).filter(Boolean);
       const ppl = e.people.map(i => PP[i]?.name).filter(Boolean);
-      return `<article class="ecard" data-id="${e.id}" tabindex="0" role="button" aria-pressed="${e.id === selId}" style="--c:${RG[e.region]?.color || '#888'}">
+      return `<article class="ecard" data-id="${e.id}" data-y="${e.year}" tabindex="0" role="button" aria-pressed="${e.id === selId}" style="--c:${RG[e.region]?.color || '#888'}">
         <div class="ed"><b>${esc(e.date)}</b> · ${esc(RG[e.region]?.name || '')}${CONF[e.confidence] ? ` · <i>${CONF[e.confidence]}</i>` : ''}</div>
         <h4>${esc(e.title)}</h4>
         ${e.place || cn.length ? `<div class="ep">${esc([e.place, cn.join(', ')].filter(Boolean).join(' · '))}</div>` : ''}
@@ -202,3 +202,31 @@ $('#tlList').onclick = () => setMode('list'); $('#tlGraph').onclick = () => setM
 on('filter', renderList);
 on('select', s => elist.querySelectorAll('.ecard').forEach(c => c.setAttribute('aria-pressed', s.type === 'event' && c.dataset.id === s.id)));
 setMode('list');
+
+// ——— выбор даты: перейти к году или эпохе ———
+const yjIn = $('#yjIn'), yjEra = $('#yjEra'), yjEras = $('#yjEras');
+yjEras.innerHTML += ERAS.map(e => `<option value="${e.from}">${esc(e.name)}</option>`).join('');
+const showYearInForm = y => { if (document.activeElement === yjIn) return; yjIn.value = Math.abs(y) || 1; yjEra.value = y < 0 ? '-1' : '1'; };
+function jumpTo(y) {
+  y = Math.max(-12000, Math.min(2026, Math.round(y)));
+  setYear(y, 'tljump');
+  if (mode === 'list') {
+    const cards = [...elist.querySelectorAll('.ecard')];
+    if (!cards.length) return;
+    const c = cards.find(x => +x.dataset.y >= y) || cards[cards.length - 1];
+    // прокручиваем только список, чтобы панель с выбором даты не уезжала
+    const top = elist.scrollTop + c.getBoundingClientRect().top - elist.getBoundingClientRect().top - 48;
+    elist.scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash');
+  } else {
+    const u = U(y), sp = v.b - v.a; v.a = u - sp / 2; v.b = v.a + sp; clamp(); draw();
+  }
+}
+$('#yj').addEventListener('submit', e => {
+  e.preventDefault();
+  const n = parseInt(yjIn.value, 10); if (!n) { yjIn.focus(); return; }
+  jumpTo(n * +yjEra.value); yjIn.blur();
+});
+yjEras.addEventListener('change', () => { if (yjEras.value === '') return; const y = +yjEras.value; showYearInForm(y); jumpTo(y); yjEras.value = ''; });
+on('year', ({ year }) => showYearInForm(year));
+showYearInForm(S.year);

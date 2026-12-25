@@ -6,7 +6,7 @@
 <title>Карта истории человечества</title>
 <meta name="description" content="Интерактивный атлас истории человечества: карта мира с историческими границами на любой год, хронология событий со связями и известные личности. Каждое событие — с источниками.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2214%22 fill=%22%23c2410c%22/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=202612252056">
+<link rel="stylesheet" href="css/style.css?v=202612252103">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
 </head>
@@ -70,6 +70,7 @@
     <div id="plist"></div>
   </section>
 
+  <dialog id="quiz" aria-label="Игра «Угадай год»"><button class="qx" aria-label="Закрыть">×</button><div class="qbody"></div></dialog>
   <aside id="side" aria-label="Подробности">
     <div id="sideHead"><button id="sideGrip" aria-label="Развернуть или свернуть"><span></span></button><button id="sideX" aria-label="Закрыть">×</button></div>
     <div id="sideBody"></div>
@@ -78,8 +79,8 @@
 
 <script src="js/vendor/d3.min.js"></script>
 <script src="js/vendor/topojson-client.min.js"></script>
-<script type="module" src="js/map.js?v=202612252056"></script>
-<script type="module" src="js/timeline.js?v=202612252056"></script>
-<script type="module" src="js/people.js?v=202612252056"></script>
+<script type="module" src="js/map.js?v=202612252103"></script>
+<script type="module" src="js/timeline.js?v=202612252103"></script>
+<script type="module" src="js/people.js?v=202612252103"></script>
 </body>
 </html>

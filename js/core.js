@@ -148,6 +148,14 @@ function eventHTML(e) {
   ${booksBlock('event', e.id)}
   <div class="t">Источники</div>${srcList(e.sources)}`;
 }
+// Современники: люди, чья жизнь пересекалась с жизнью этого человека хотя бы на 10 лет (сначала — из других регионов)
+const span = p => [p.born, p.died ?? new Date().getFullYear()];
+function contemporaries(p) {
+  const [a, b] = span(p);
+  const list = PEOPLE.filter(q => q.id !== p.id && q.born != null).map(q => { const [c, d] = span(q); return { q, ov: Math.min(b, d) - Math.max(a, c) }; })
+    .filter(x => x.ov >= 10).sort((x, y) => (x.q.region === p.region) - (y.q.region === p.region) || y.ov - x.ov).slice(0, 6);
+  return list.length ? `<div class="t">Современники</div><div class="rel">${list.map(x => pBtn(x.q.id)).join('')}</div>` : '';
+}
 function personHTML(p) {
   const cn = countryNames(p.countries);
   return `<div class="k">${esc(lifespan(p))} · ${esc(RG[p.region]?.name || '')}</div>
@@ -158,6 +166,7 @@ function personHTML(p) {
   <p>${esc(p.text)}</p>
   ${p.lat != null ? mapBtn('person', p.id, p.year ?? p.born) : ''}
   ${(p.events || []).length ? `<div class="t">События</div><div class="rel">${p.events.map(evBtn).join('')}</div>` : ''}
+  ${contemporaries(p)}
   ${booksBlock('person', p.id)}
   <div class="t">Источники</div>${srcList(p.sources)}`;
 }

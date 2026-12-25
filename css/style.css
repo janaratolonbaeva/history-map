@@ -299,3 +299,19 @@ body[data-tlmode=list] .tlbar .g,body[data-tlmode=list] .tlbar .hint{display:non
 #mdX{border:0;background:var(--panel2);width:26px;height:26px;border-radius:50%;font-size:16px;line-height:1;color:inherit;cursor:pointer;flex:none}
 @media (min-width:761px){body.side-on[data-tab=map] #mapday{transform:translateX(calc(-50% - 215px))}}
 @media (max-width:760px){body.side-on #mapday{display:none}#mapday{left:10px;right:64px;transform:none;max-width:none;top:10px;padding-left:10px}#mapday .mdk{display:none}#mdGo::before{content:"📅 "}}
+
+/* игра «Угадай год» */
+#quiz{border:1px solid var(--line);border-radius:18px;padding:22px 22px 18px;width:min(560px,calc(100% - 24px));background:var(--panel);color:inherit;box-shadow:var(--shadow)}
+#quiz::backdrop{background:rgba(0,0,0,.45)}
+#quiz .qx{position:absolute;top:10px;right:10px;border:0;background:var(--panel2);width:32px;height:32px;border-radius:50%;font-size:18px;color:inherit;cursor:pointer}
+#quiz .qk{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+#quiz h3{font:700 19px Unbounded,sans-serif;margin:6px 36px 8px 0}
+#quiz .qp{line-height:1.5;margin:0 0 14px}
+#quiz .qopts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#quiz .qopts button,#quiz .qnav button{border:1px solid var(--line);background:var(--panel2);border-radius:12px;padding:12px;font:600 15px Inter,sans-serif;color:inherit;cursor:pointer}
+#quiz .qopts button:hover{border-color:var(--acc)}
+#quiz .qopts button.ok{background:#2fa98c;border-color:#2fa98c;color:#fff}
+#quiz .qopts button.bad{background:#e05252;border-color:#e05252;color:#fff}
+#quiz .qres p{margin:14px 0 10px}
+#quiz .qnav{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#quiz .qnav button:last-child{background:var(--acc);border-color:var(--acc);color:#fff}

@@ -1,5 +1,5 @@
 // Вкладка «Хронология»: лента событий по регионам (canvas), связи «причина → следствие».
-import { REGIONS, EVENTS, ERAS, EV, PP, RG, CN, TH, S, $, esc, on, select, setYear, passE, isDark, filtersActive, booksMatching, bookHTML, lifespan, dayEvent } from './core.js?v=202612252056';
+import { REGIONS, EVENTS, ERAS, EV, PP, RG, CN, TH, S, $, esc, on, select, setYear, passE, isDark, filtersActive, booksMatching, bookHTML, lifespan, dayEvent } from './core.js?v=202612252103';
 
 const R = REGIONS.map(r => ({ id: r.id, n: r.name, c: r.color }));
 const RI = Object.fromEntries(R.map((r, i) => [r.id, i]));
@@ -172,7 +172,7 @@ function dayCard(es) {
     <div class="dk">Событие дня · ${new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}</div>
     <h4>${esc(e.title)} <small>${esc(e.date)}</small></h4>
     <p>${esc(firstSentence(e.text))}</p>
-    <div class="dbtn"><button data-day="${e.id}">Подробнее</button><button id="dRand">🎲 Случайное событие</button></div>
+    <div class="dbtn"><button data-day="${e.id}">Подробнее</button><button id="dRand">🎲 Случайное событие</button><button id="dQuiz">🎯 Игра «Угадай год»</button></div>
   </section>`;
 }
 function goToCard(id) {
@@ -212,6 +212,7 @@ function renderList() {
 }
 elist.addEventListener('click', e => {
   const d = e.target.closest('[data-day]'); if (d) return goToCard(d.dataset.day);
+  if (e.target.closest('#dQuiz')) return startQuiz();
   if (e.target.closest('#dRand')) { const es = EVENTS.filter(passE); return goToCard(es[Math.floor(Math.random() * es.length)].id); }
 });
 elist.addEventListener('click', e => { if (e.target.closest('a,.daycard')) return; const c = e.target.closest('.ecard'); if (c) select({ type: 'event', id: c.dataset.id }); });
@@ -253,3 +254,46 @@ $('#yj').addEventListener('submit', e => {
 yjEras.addEventListener('change', () => { if (yjEras.value === '') return; const y = +yjEras.value; showYearInForm(y); jumpTo(y); yjEras.value = ''; });
 on('year', ({ year }) => showYearInForm(year));
 showYearInForm(S.year);
+
+// ——— игра «Угадай год»: 10 вопросов по событиям, подходящим под фильтры ———
+const quiz = $('#quiz');
+const qs = { n: 0, ok: 0, cur: null, pool: [] };
+const fmtQ = y => y < 0 ? `${-y} до н.э.` : `${y} г.`;
+const hideYears = s => s.replace(/\b\d{3,5}\b/g, '…');
+function options(e) {
+  const others = [...new Set(EVENTS.map(x => x.year).filter(y => Math.abs(y - e.year) >= Math.max(8, (2030 - e.year) * 0.08)))];
+  const near = others.sort((a, b) => Math.abs(a - e.year) - Math.abs(b - e.year)).slice(0, 8);
+  const pick = []; while (pick.length < 3 && near.length) pick.push(near.splice(Math.floor(Math.random() * near.length), 1)[0]);
+  return [e.year, ...pick].sort(() => Math.random() - 0.5);
+}
+function ask() {
+  if (qs.n >= 10 || !qs.pool.length) return finish();
+  const e = qs.cur = qs.pool.pop(); qs.n++;
+  const sent = (e.text.match(/^.{40,260}?[.!?](?=\s|$)/) || [e.text.slice(0, 200)])[0];
+  quiz.querySelector('.qbody').innerHTML = `<div class="qk">Вопрос ${qs.n} из 10 · верно: ${qs.ok}</div>
+    <h3>${esc(e.title)}</h3><p class="qp">${esc(hideYears(sent))}</p>
+    <div class="qopts">${options(e).map(y => `<button data-y="${y}">${fmtQ(y)}</button>`).join('')}</div><div class="qres"></div>`;
+}
+function finish() {
+  const r = qs.ok >= 8 ? 'Отлично! Вы знаток истории.' : qs.ok >= 5 ? 'Хороший результат!' : 'Есть куда расти — попробуйте ещё раз.';
+  quiz.querySelector('.qbody').innerHTML = `<h3>Итог: ${qs.ok} из ${qs.n}</h3><p>${r}</p><div class="qnav"><button id="qAgain">Сыграть ещё</button></div>`;
+}
+function startQuiz() {
+  const pool = EVENTS.filter(passE).sort(() => Math.random() - 0.5);
+  Object.assign(qs, { n: 0, ok: 0, pool: pool.slice(0, 10) });
+  quiz.showModal(); ask();
+}
+quiz.addEventListener('click', ev => {
+  if (ev.target === quiz || ev.target.closest('.qx')) return quiz.close();
+  if (ev.target.closest('#qAgain')) return startQuiz();
+  if (ev.target.closest('#qNext')) return ask();
+  if (ev.target.closest('#qMore')) { const id = qs.cur.id; quiz.close(); return select({ type: 'event', id }); }
+  const b = ev.target.closest('.qopts button'); if (!b || quiz.querySelector('.qopts.done')) return;
+  const e = qs.cur, right = +b.dataset.y === e.year;
+  if (right) qs.ok++;
+  quiz.querySelector('.qopts').classList.add('done');
+  quiz.querySelectorAll('.qopts button').forEach(x => x.classList.toggle('ok', +x.dataset.y === e.year));
+  if (!right) b.classList.add('bad');
+  quiz.querySelector('.qres').innerHTML = `<p><b>${right ? 'Верно!' : 'Не угадали.'}</b> ${esc(e.title)} — ${esc(e.date)}.</p>
+    <div class="qnav"><button id="qMore">Читать о событии</button><button id="qNext">${qs.n >= 10 ? 'Итог' : 'Дальше →'}</button></div>`;
+});

@@ -1,5 +1,5 @@
 // Вкладка «Хронология»: лента событий по регионам (canvas), связи «причина → следствие».
-import { REGIONS, EVENTS, ERAS, EV, S, $, on, select, setYear, passE, isDark } from './core.js';
+import { REGIONS, EVENTS, ERAS, EV, S, $, on, select, setYear, passE, isDark } from './core.js?v=202612251152';
 
 const R = REGIONS.map(r => ({ id: r.id, n: r.name, c: r.color }));
 const RI = Object.fromEntries(R.map((r, i) => [r.id, i]));

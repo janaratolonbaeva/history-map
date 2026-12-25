@@ -2,42 +2,72 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Карта истории человечества</title>
-<meta name="claude:search" content="Интерактивная карта истории человечества: сверху карта мира с историческими границами государств и областями расселения народов на выбранный год, снизу лента событий по регионам. Ползунок меняет год, нажатие на событие открывает карточку с датой, местом, причинами, последствиями и источниками и переносит карту к этому месту. Похоже на исторический атлас с таймлайном.">
+<meta name="description" content="Интерактивный атлас истории человечества: карта мира с историческими границами на любой год, хронология событий со связями и известные личности. Каждое событие — с источниками.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2214%22 fill=%22%23c2410c%22/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
 </head>
-<body>
-<header>
-  <h1>Карта истории человечества<small>Сверху — карта мира на выбранный год, снизу — лента событий по регионам. Выберите регион, нажмите на событие, страну или эпоху.</small></h1>
-  <div class="bar">
-    <input id="q" type="search" placeholder="Найти событие…" aria-label="Поиск события">
-    <button id="links" aria-pressed="true">Связи</button>
-    <button id="zo" aria-label="Отдалить">−</button>
-    <button id="zi" aria-label="Приблизить">+</button>
-    <button id="all">Вся история</button>
+<body data-tab="map">
+<header id="top">
+  <a class="logo" href="#map" aria-label="Карта истории человечества — на главную"><span class="mark" aria-hidden="true"></span><span class="lt">История<small>человечества</small></span></a>
+  <nav class="tabs" role="tablist" aria-label="Разделы">
+    <button role="tab" data-tabbtn="map" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zm0 0v14m6-12v14"/></svg>Карта</button>
+    <button role="tab" data-tabbtn="timeline" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M7 8v8m5-11v14m5-10v6"/></svg>Хронология</button>
+    <button role="tab" data-tabbtn="people" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.5-7 8-7s7 2.5 8 7"/></svg>Личности</button>
+  </nav>
+  <div class="filters" role="group" aria-label="Фильтры">
+    <label class="qbox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="fQ" type="search" placeholder="Поиск…" aria-label="Поиск по событиям и личностям" enterkeyhint="search"></label>
+    <button id="fWhere" class="fbtn" aria-haspopup="dialog" aria-expanded="false"></button>
+    <button id="fThemes" class="fbtn" aria-haspopup="dialog" aria-expanded="false"></button>
+    <button id="fReset" class="freset" hidden>Сбросить</button>
   </div>
-  <div id="regs" class="chips" role="group" aria-label="Регион"></div>
-  <div id="themes" class="chips" role="group" aria-label="Фильтр по темам"></div>
 </header>
-<section id="mapbox" aria-label="Историческая карта">
-  <div id="map"></div>
-  <div id="mapctl">
-    <div id="yr"><b id="yrv">1492</b><span id="yrs"></span></div>
-    <input id="slider" type="range" min="0" max="1000" step="1" aria-label="Год на карте">
-  </div>
-  <div id="tip" role="status"></div>
-  <a id="mapsrc" href="https://github.com/aourednik/historical-basemaps" target="_blank" rel="noopener">Границы: historical-basemaps (A. Ourednik), GPL-3.0</a>
-</section>
-<div id="stage">
-  <canvas id="cv" aria-label="Лента истории"></canvas>
-  <div id="pop" role="dialog"><button id="x" aria-label="Закрыть">×</button><div id="pc"></div></div>
-</div>
+
+<main>
+  <section id="v-map" class="view" aria-label="Карта">
+    <div id="map"></div>
+    <div class="mapzoom">
+      <button id="mzIn" aria-label="Приблизить">+</button>
+      <button id="mzOut" aria-label="Отдалить">−</button>
+      <button id="mzAll" aria-label="Показать весь мир" title="Весь мир"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></button>
+    </div>
+    <div id="timebar">
+      <div id="yr"><b id="yrv">1492</b><span id="yrs"></span></div>
+      <button id="yPrev" class="step" aria-label="Раньше">‹</button>
+      <input id="slider" type="range" min="0" max="1000" step="1" aria-label="Год на карте">
+      <button id="yNext" class="step" aria-label="Позже">›</button>
+    </div>
+    <a id="mapsrc" href="https://github.com/aourednik/historical-basemaps" target="_blank" rel="noopener">Границы: historical-basemaps, GPL-3.0</a>
+  </section>
+
+  <section id="v-timeline" class="view" aria-label="Хронология" hidden>
+    <div class="tlbar">
+      <span class="hint">Колёсико или щипок — масштаб, перетаскивание — сдвиг. Нажмите на событие.</span>
+      <button id="links" aria-pressed="true">Связи</button>
+      <button id="zo" aria-label="Отдалить">−</button>
+      <button id="zi" aria-label="Приблизить">+</button>
+      <button id="all">Вся история</button>
+    </div>
+    <div id="stage"><canvas id="cv" aria-label="Лента истории"></canvas><div id="tlempty" hidden>По этим фильтрам событий нет</div></div>
+  </section>
+
+  <section id="v-people" class="view" aria-label="Известные личности" hidden>
+    <div id="plist"></div>
+  </section>
+
+  <aside id="side" aria-label="Подробности">
+    <div id="sideHead"><button id="sideGrip" aria-label="Развернуть или свернуть"><span></span></button><button id="sideX" aria-label="Закрыть">×</button></div>
+    <div id="sideBody"></div>
+  </aside>
+</main>
+
 <script src="js/vendor/d3.min.js"></script>
 <script src="js/vendor/topojson-client.min.js"></script>
-<script type="module" src="js/app.js"></script>
 <script type="module" src="js/map.js"></script>
+<script type="module" src="js/timeline.js"></script>
+<script type="module" src="js/people.js"></script>
 </body>
 </html>

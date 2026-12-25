@@ -1,0 +1,159 @@
+// Вкладка «Хронология»: лента событий по регионам (canvas), связи «причина → следствие».
+import { REGIONS, EVENTS, ERAS, EV, S, $, on, select, setYear, passE, isDark } from './core.js';
+
+const R = REGIONS.map(r => ({ id: r.id, n: r.name, c: r.color }));
+const RI = Object.fromEntries(R.map((r, i) => [r.id, i]));
+const E = EVENTS.map(e => ({ id: e.id, y: e.year, r: e.region, t: e.title, eff: e.effects, cause: e.cause, raw: e }));
+const EI = Object.fromEntries(E.map(e => [e.id, e]));
+const ER = ERAS.map(e => [e.name, e.from, e.to]);
+const L0 = Math.log10(12050), L1 = Math.log10(24);
+const U = y => (L0 - Math.log10(2050 - y)) / (L0 - L1);
+const cv = $('#cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, dpr = 1, v = { a: -.01, b: 1.01 }, showLinks = true, pos = {}, LN = R, LI = RI;
+const TOP = 58;
+const X = y => (U(y) - v.a) / (v.b - v.a) * W;
+const fmt = y => y < 0 ? `${-y} до н.э.` : `${y}`;
+const sel = () => S.sel?.type === 'event' ? S.sel.id : null;
+const vis = e => passE(e.raw);
+
+function ticks() {
+  const r = (a, b, s) => { const o = []; for (let y = a; y <= b; y += s) o.push(y); return o; };
+  const lv = [[-10000, -8000, -6000, -4000, -3000, -2000, -1000, 0, 500, 1000, 1500, 1800, 1900, 1950, 2000],
+    [...r(-3000, 2000, 500), ...r(1500, 2000, 50)], [...r(-1000, 2000, 100), ...r(1800, 2020, 10)], [...r(0, 2000, 50), ...r(1900, 2025, 5)]];
+  const got = [];
+  for (const L of lv) for (const y of L) { const x = X(y); if (x < -40 || x > W + 40) continue; if (got.every(g => Math.abs(g.x - x) >= 72)) got.push({ y, x }); }
+  return got;
+}
+
+function lanes() {
+  // при фильтре по стране/региону показываем только дорожки, где есть события
+  LN = S.focus || S.themes.size || S.q ? R.filter(r => E.some(e => e.r === r.id && vis(e))) : R;
+  if (!LN.length) LN = R;
+  LI = Object.fromEntries(LN.map((r, i) => [r.id, i]));
+}
+
+function draw() {
+  if (!W) return;
+  const dk = isDark(), ink = dk ? '#eef1f8' : '#141824', mut = dk ? '#9aa3b8' : '#5b6172', ln = dk ? '#27304a' : '#ddd8cc', bg = dk ? '#0d1220' : '#f6f3ec', alt = dk ? '#111829' : '#efebe2';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  const lh = (H - TOP) / LN.length, SE = sel() && EI[sel()], NR = Math.max(3, Math.min(8, Math.floor(lh / 26)));
+  LN.forEach((r, i) => {
+    ctx.fillStyle = i % 2 ? alt : bg; ctx.fillRect(0, TOP + i * lh, W, lh);
+    if (SE && SE.raw.impact.some(x => x === r.id || x === 'world')) { ctx.fillStyle = R[RI[SE.r]].c + '22'; ctx.fillRect(0, TOP + i * lh, W, lh); }
+  });
+  ctx.font = '600 11px Manrope,sans-serif'; ctx.textBaseline = 'middle';
+  for (const t of ticks()) {
+    ctx.strokeStyle = ln; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(t.x, TOP); ctx.lineTo(t.x, H); ctx.stroke();
+    ctx.fillStyle = mut; ctx.textAlign = 'center'; ctx.fillText(fmt(t.y), t.x, 12);
+  }
+  ER.forEach(([n, a, b], i) => {
+    const x0 = Math.max(X(a), 0), x1 = Math.min(X(b), W); if (x1 <= x0) return;
+    ctx.fillStyle = i % 2 ? (dk ? '#2a3553' : '#e2dbcc') : (dk ? '#1d2640' : '#ebe5d8'); ctx.fillRect(x0, 26, x1 - x0, 24);
+    ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.font = '600 12px Manrope,sans-serif';
+    if (ctx.measureText(n).width + 10 < x1 - x0) ctx.fillText(n, (x0 + x1) / 2, 38);
+  });
+  pos = {};
+  const rows = LN.map(() => Array(NR).fill(-1e9));
+  ctx.font = '600 12px Manrope,sans-serif';
+  const sorted = E.filter(e => vis(e) && LI[e.r] != null).sort((a, b) => a.y - b.y), lab = {};
+  $('#tlempty').hidden = sorted.length > 0;
+  for (const e of sorted) {
+    const li = LI[e.r], x = X(e.y), rw = rows[li], tw = ctx.measureText(e.t).width;
+    let kk = rw.findIndex(end => x > end); const label = kk >= 0;
+    if (kk < 0) kk = rw.indexOf(Math.min(...rw));
+    const y = TOP + li * lh + lh * (.28 + kk * .72 / NR);
+    pos[e.id] = { x, y }; lab[e.id] = label && x + 12 + tw < W + 200;
+    rw[kk] = label ? x + 14 + tw + 8 : Math.max(rw[kk], x + 9);
+  }
+  const rel = SE ? new Set([SE.id, ...SE.eff, ...SE.cause]) : null;
+  if (showLinks || SE) for (const e of sorted) for (const t of e.eff) {
+    if (!pos[t]) continue;
+    const onn = SE && (e.id === SE.id || t === SE.id); if (SE && !onn) continue;
+    const p = pos[e.id], q = pos[t]; if ((p.x < 0 && q.x < 0) || (p.x > W && q.x > W)) continue;
+    ctx.strokeStyle = onn ? R[RI[e.r]].c : (dk ? '#ffffff22' : '#00000020'); ctx.lineWidth = onn ? 2.4 : 1.2;
+    const mx = (p.x + q.x) / 2; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.bezierCurveTo(mx, p.y, mx, q.y, q.x, q.y); ctx.stroke();
+    if (onn) { ctx.fillStyle = ctx.strokeStyle; ctx.beginPath(); ctx.moveTo(q.x - 8, q.y); ctx.lineTo(q.x - 15, q.y - 5); ctx.lineTo(q.x - 15, q.y + 5); ctx.fill(); }
+  }
+  for (const e of sorted) {
+    const { x, y } = pos[e.id]; if (x < -200 || x > W + 20) continue; const c = R[RI[e.r]].c;
+    ctx.globalAlpha = rel && !rel.has(e.id) ? .28 : 1;
+    ctx.beginPath(); ctx.arc(x, y, e.id === sel() ? 8 : 6, 0, 7); ctx.fillStyle = c; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = bg; ctx.stroke();
+    if (e.id === sel()) { ctx.beginPath(); ctx.arc(x, y, 12, 0, 7); ctx.strokeStyle = c; ctx.stroke(); }
+    if (lab[e.id] || (rel && rel.has(e.id))) { ctx.fillStyle = ink; ctx.textAlign = 'left'; ctx.font = (e.id === sel() ? '700 ' : '600 ') + '12px Manrope,sans-serif'; ctx.fillText(e.t, x + 11, y); }
+    ctx.globalAlpha = 1;
+  }
+  // год карты
+  const x = X(S.year);
+  if (x >= 0 && x <= W) { ctx.strokeStyle = dk ? '#ffb454' : '#c2410c'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(x, 26); ctx.lineTo(x, H); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.font = '700 12px Manrope,sans-serif'; ctx.textAlign = 'left';
+  LN.forEach((r, i) => {
+    const y = TOP + i * lh + 12, tw = ctx.measureText(r.n).width;
+    ctx.fillStyle = dk ? '#0d1220e0' : '#f6f3ece6'; ctx.fillRect(4, y - 9, tw + 22, 18);
+    ctx.fillStyle = r.c; ctx.beginPath(); ctx.arc(13, y, 4, 0, 7); ctx.fill(); ctx.fillStyle = ink; ctx.fillText(r.n, 22, y);
+  });
+}
+
+function size() { const r = cv.getBoundingClientRect(); if (!r.width) return; dpr = devicePixelRatio || 1; W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; draw(); }
+new ResizeObserver(size).observe(cv);
+new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+document.fonts?.ready.then(draw);
+
+function clamp() { let s = v.b - v.a; s = Math.min(Math.max(s, .003), 1.02); if (v.a < -.01) v.a = -.01; v.b = v.a + s; if (v.b > 1.01) { v.b = 1.01; v.a = v.b - s; } }
+function zoomAt(f, px) { const u = v.a + px / W * (v.b - v.a), s = (v.b - v.a) * f; v.a = u - px / W * s; v.b = v.a + s; clamp(); draw(); }
+function fitVisible() {
+  const ys = E.filter(vis).map(e => U(e.y));
+  if (ys.length && (S.focus || S.q || S.themes.size)) { const a = Math.min(...ys), b = Math.max(...ys), m = (b - a) * .05 + .01; v = { a: a - m, b: b + m }; clamp(); }
+  else v = { a: -.01, b: 1.01 };
+}
+const yearAt = x => { const u = v.a + x / W * (v.b - v.a); return Math.round(2050 - 10 ** (L0 - u * (L0 - L1))); };
+
+on('select', s => {
+  if (s.type === 'event' && EI[s.id] && W) { const u = U(EI[s.id].y); if (u < v.a || u > v.b) { const sp = v.b - v.a; v.a = u - sp * .45; v.b = v.a + sp; clamp(); } }
+  draw();
+});
+on('year', draw);
+on('filter', () => { lanes(); fitVisible(); draw(); });
+on('tab', ({ tab }) => { if (tab === 'timeline') requestAnimationFrame(size); });
+
+// жесты: перетаскивание, щипок, колёсико
+const pts = new Map(); let g = null;
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.offsetX, y: e.offsetY }); start(); });
+function start() {
+  const P = [...pts.values()];
+  if (P.length === 1) g = { t: 'pan', x: P[0].x, y: P[0].y, a: v.a, b: v.b, moved: false };
+  else if (P.length === 2) { const d = Math.abs(P[0].x - P[1].x) || 1, mx = (P[0].x + P[1].x) / 2; g = { t: 'pinch', d, u: v.a + mx / W * (v.b - v.a), s: v.b - v.a, moved: true }; }
+}
+cv.addEventListener('pointermove', e => {
+  if (!pts.has(e.pointerId) || !g) return; pts.set(e.pointerId, { x: e.offsetX, y: e.offsetY }); const P = [...pts.values()];
+  if (g.t === 'pan' && P.length === 1) {
+    const dx = P[0].x - g.x; if (Math.abs(dx) + Math.abs(P[0].y - g.y) > 6) g.moved = true;
+    if (g.moved) { const s = g.b - g.a; v.a = g.a - dx / W * s; v.b = v.a + s; clamp(); draw(); }
+  } else if (g.t === 'pinch' && P.length === 2) { const d = Math.abs(P[0].x - P[1].x) || 1, mx = (P[0].x + P[1].x) / 2, s = g.s * g.d / d; v.a = g.u - mx / W * s; v.b = v.a + s; clamp(); draw(); }
+});
+function end(e) {
+  if (!pts.has(e.pointerId)) return; const was = g; pts.delete(e.pointerId);
+  if (was && was.t === 'pan' && !was.moved) tap(e.offsetX, e.offsetY);
+  g = null; if (pts.size === 1) { start(); g.moved = true; }
+}
+cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { const s = v.b - v.a; v.a += e.deltaX / W * s; v.b = v.a + s; clamp(); draw(); }
+  else zoomAt(Math.exp(e.deltaY * .0015), e.offsetX);
+}, { passive: false });
+function tap(x, y) {
+  if (y < 26) { setYear(yearAt(x), 'timeline'); return; }
+  if (y <= 50) { for (const [, a, b] of ER) if (x >= X(a) && x <= X(b)) { const ua = U(a), ub = U(b), m = (ub - ua) * .04; v.a = ua - m; v.b = ub + m; clamp(); draw(); return; } }
+  let best = null, bd = 22 * 22;
+  for (const e of E) { const p = pos[e.id]; if (!p) continue; const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd) { bd = d; best = e.id; } }
+  select(best && best !== sel() ? { type: 'event', id: best } : null);
+}
+$('#zi').onclick = () => zoomAt(.6, W / 2); $('#zo').onclick = () => zoomAt(1 / .6, W / 2);
+$('#all').onclick = () => { v = { a: -.01, b: 1.01 }; draw(); };
+$('#links').onclick = e => { showLinks = !showLinks; e.currentTarget.setAttribute('aria-pressed', showLinks); draw(); };
+addEventListener('keydown', e => {
+  if (S.tab !== 'timeline' || e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const s = v.b - v.a, d = (e.key === 'ArrowLeft' ? -.1 : .1) * s; v.a += d; v.b += d; clamp(); draw(); }
+});
+lanes();

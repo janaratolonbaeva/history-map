@@ -69,6 +69,8 @@ export function select(sel) {
   else if (sel.type === 'polity') openPanel(sel.html);
 }
 // «Показать на карте»: переключить на карту, поставить год и перелететь к месту
+// «Событие дня»: одно и то же весь день, каждый день новое (из подходящих под фильтры)
+export const dayEvent = es => { if (!es.length) return null; const d = new Date(), k = d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate(); return es[(k * 2654435761 % 4294967296) % es.length]; };
 export function showOnMap(type, id) {
   const it = type === 'event' ? EV[id] : PP[id]; if (!it) return;
   setTab('map'); setYear(type === 'event' ? it.year : it.year ?? it.born, 'go');

@@ -6,7 +6,7 @@
 <title>Карта истории человечества</title>
 <meta name="description" content="Интерактивный атлас истории человечества: карта мира с историческими границами на любой год, хронология событий со связями и известные личности. Каждое событие — с источниками.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2214%22 fill=%22%23c2410c%22/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=202612252053">
+<link rel="stylesheet" href="css/style.css?v=202612252056">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
 </head>
@@ -34,6 +34,7 @@
       <button id="mzOut" aria-label="Отдалить">−</button>
       <button id="mzAll" aria-label="Показать весь мир" title="Весь мир"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></button>
     </div>
+    <div id="mapday" hidden><span class="mdk">Событие дня</span><button id="mdGo"></button><button id="mdX" aria-label="Скрыть событие дня">×</button></div>
     <div id="timebar">
       <div id="yr"><b id="yrv">1492</b><span id="yrs"></span></div>
       <button id="yPrev" class="step" aria-label="Раньше">‹</button>
@@ -77,8 +78,8 @@
 
 <script src="js/vendor/d3.min.js"></script>
 <script src="js/vendor/topojson-client.min.js"></script>
-<script type="module" src="js/map.js?v=202612252053"></script>
-<script type="module" src="js/timeline.js?v=202612252053"></script>
-<script type="module" src="js/people.js?v=202612252053"></script>
+<script type="module" src="js/map.js?v=202612252056"></script>
+<script type="module" src="js/timeline.js?v=202612252056"></script>
+<script type="module" src="js/people.js?v=202612252056"></script>
 </body>
 </html>

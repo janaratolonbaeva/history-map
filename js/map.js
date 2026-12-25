@@ -1,6 +1,6 @@
 // Вкладка «Карта»: границы на год ползунка и события рядом с этим годом.
 // Нажатие на точку открывает подробности, но год НЕ меняет: точки всегда показывают время ползунка.
-import { EVENTS, PEOPLE, REGIONS, COUNTRIES, EV, PP, RG, S, $, esc, fmtYear, on, setYear, select, passE, get } from './core.js?v=202612252053';
+import { EVENTS, PEOPLE, REGIONS, COUNTRIES, EV, PP, RG, S, $, esc, fmtYear, on, setYear, select, passE, get, dayEvent, showOnMap } from './core.js?v=202612252056';
 
 const [INDEX, RU, POL] = await Promise.all([get('data/maps/index.json'), get('data/names_ru.json'), get('data/polities.json').catch(() => ({}))]);
 const polity = n => { const p = POL[n]; if (!p) return null; return p.same ? { ...POL[p.same], note: p.note } : p; };
@@ -215,3 +215,17 @@ new ResizeObserver(size).observe(box);
 await showYear(S.year);
 // на узком вертикальном экране мир мелкий — сразу приблизим к Евразии
 if (W && H / W > 1.3) { const p = proj([60, 35]), kk = 1.9; svg.call(zoom.transform, d3.zoomIdentity.translate(W / 2 - p[0] * kk, (H - BAR()) / 2 - p[1] * kk).scale(kk)); }
+
+// ——— «Событие дня» на карте ———
+{
+  const box = $('#mapday'), go = $('#mdGo'), key = 'mapday-hidden-' + new Date().toDateString();
+  let hiddenToday = false; try { hiddenToday = sessionStorage.getItem(key) === '1'; } catch (e) {}
+  const draw = () => {
+    const e = dayEvent(EVENTS.filter(passE));
+    if (!e || hiddenToday) { box.hidden = true; return; }
+    go.dataset.id = e.id; go.innerHTML = `<b>${esc(e.title)}</b> <span>${esc(e.date)}</span>`; box.hidden = false;
+  };
+  go.onclick = () => showOnMap('event', go.dataset.id);
+  $('#mdX').onclick = () => { hiddenToday = true; box.hidden = true; try { sessionStorage.setItem(key, '1'); } catch (e) {} };
+  on('filter', draw); draw();
+}

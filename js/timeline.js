@@ -1,5 +1,5 @@
 // Вкладка «Хронология»: лента событий по регионам (canvas), связи «причина → следствие».
-import { REGIONS, EVENTS, ERAS, EV, PP, RG, CN, TH, S, $, esc, on, select, setYear, passE, isDark, filtersActive, booksMatching, bookHTML, lifespan } from './core.js?v=202612252053';
+import { REGIONS, EVENTS, ERAS, EV, PP, RG, CN, TH, S, $, esc, on, select, setYear, passE, isDark, filtersActive, booksMatching, bookHTML, lifespan, dayEvent } from './core.js?v=202612252056';
 
 const R = REGIONS.map(r => ({ id: r.id, n: r.name, c: r.color }));
 const RI = Object.fromEntries(R.map((r, i) => [r.id, i]));
@@ -165,10 +165,9 @@ const CONF = { approximate: 'дата приблизительна', disputed: '
 const eraOf = y => ERAS.find(e => y >= e.from && y < e.to) || (y < ERAS[0].from ? ERAS[0] : ERAS[ERAS.length - 1]);
 const evWord = n => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? 'событие' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'события' : 'событий'; };
 // «Событие дня»: каждый день — новое событие (из тех, что подходят под фильтры), плюс кнопка «Случайное»
-const dayIndex = n => { const d = new Date(), k = d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate(); return (k * 2654435761 % 4294967296) % n; };
 const firstSentence = t => { const m = t.match(/^.{40,260}?[.!?](?=\s|$)/); return m ? m[0] : t.slice(0, 220) + '…'; };
 function dayCard(es) {
-  const e = es[dayIndex(es.length)];
+  const e = dayEvent(es);
   return `<section class="daycard" style="--c:${RG[e.region]?.color || '#888'}">
     <div class="dk">Событие дня · ${new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}</div>
     <h4>${esc(e.title)} <small>${esc(e.date)}</small></h4>

@@ -288,3 +288,14 @@ body[data-tlmode=list] .tlbar .g,body[data-tlmode=list] .tlbar .hint{display:non
 .daycard .dbtn{display:flex;gap:8px;flex-wrap:wrap}
 .daycard button{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:7px 12px;font:600 13px Inter,sans-serif;color:inherit;cursor:pointer}
 .daycard button:first-child{background:var(--c);border-color:var(--c);color:#fff}
+
+/* событие дня на карте */
+#mapday{position:absolute;top:14px;left:50%;transform:translateX(-50%);max-width:min(560px,calc(100% - 140px));display:flex;align-items:center;gap:8px;background:color-mix(in srgb,var(--panel) 94%,transparent);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:999px;padding:5px 6px 5px 14px;box-shadow:var(--shadow);z-index:5}
+#mapday[hidden]{display:none}
+#mapday .mdk{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--acc);white-space:nowrap}
+#mdGo{border:0;background:transparent;color:inherit;font:500 14px Inter,sans-serif;text-align:left;cursor:pointer;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 2px}
+#mdGo span{color:var(--muted);font-size:12px;margin-left:4px}
+#mdGo:hover b{text-decoration:underline}
+#mdX{border:0;background:var(--panel2);width:26px;height:26px;border-radius:50%;font-size:16px;line-height:1;color:inherit;cursor:pointer;flex:none}
+@media (min-width:761px){body.side-on[data-tab=map] #mapday{transform:translateX(calc(-50% - 215px))}}
+@media (max-width:760px){body.side-on #mapday{display:none}#mapday{left:10px;right:64px;transform:none;max-width:none;top:10px;padding-left:10px}#mapday .mdk{display:none}#mdGo::before{content:"📅 "}}

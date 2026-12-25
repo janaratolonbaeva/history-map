@@ -277,3 +277,14 @@ body[data-tlmode=list] .tlbar .g,body[data-tlmode=list] .tlbar .hint{display:non
   .yj select{flex:none}
   #yjEras{max-width:110px}
 }
+
+/* событие дня */
+.daycard{position:relative;margin:8px 0 6px;padding:14px 16px 14px 20px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--c) 14%,var(--panel)),var(--panel))}
+.daycard::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:4px;border-radius:4px;background:var(--c)}
+.daycard .dk{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--c)}
+.daycard h4{margin:4px 0 6px;font:700 17px Unbounded,sans-serif}
+.daycard h4 small{font:500 13px Inter,sans-serif;color:var(--muted,#888);margin-left:6px}
+.daycard p{margin:0 0 10px;line-height:1.5}
+.daycard .dbtn{display:flex;gap:8px;flex-wrap:wrap}
+.daycard button{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:7px 12px;font:600 13px Inter,sans-serif;color:inherit;cursor:pointer}
+.daycard button:first-child{background:var(--c);border-color:var(--c);color:#fff}

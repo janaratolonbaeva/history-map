@@ -1,5 +1,5 @@
 // Вкладка «Хронология»: лента событий по регионам (canvas), связи «причина → следствие».
-import { REGIONS, EVENTS, ERAS, EV, PP, RG, CN, TH, S, $, esc, on, select, setYear, passE, isDark, filtersActive, booksMatching, bookHTML, lifespan } from './core.js?v=202612252043';
+import { REGIONS, EVENTS, ERAS, EV, PP, RG, CN, TH, S, $, esc, on, select, setYear, passE, isDark, filtersActive, booksMatching, bookHTML, lifespan } from './core.js?v=202612252053';
 
 const R = REGIONS.map(r => ({ id: r.id, n: r.name, c: r.color }));
 const RI = Object.fromEntries(R.map((r, i) => [r.id, i]));
@@ -164,6 +164,25 @@ let mode = 'list';
 const CONF = { approximate: 'дата приблизительна', disputed: 'есть разные версии' };
 const eraOf = y => ERAS.find(e => y >= e.from && y < e.to) || (y < ERAS[0].from ? ERAS[0] : ERAS[ERAS.length - 1]);
 const evWord = n => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? 'событие' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'события' : 'событий'; };
+// «Событие дня»: каждый день — новое событие (из тех, что подходят под фильтры), плюс кнопка «Случайное»
+const dayIndex = n => { const d = new Date(), k = d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate(); return (k * 2654435761 % 4294967296) % n; };
+const firstSentence = t => { const m = t.match(/^.{40,260}?[.!?](?=\s|$)/); return m ? m[0] : t.slice(0, 220) + '…'; };
+function dayCard(es) {
+  const e = es[dayIndex(es.length)];
+  return `<section class="daycard" style="--c:${RG[e.region]?.color || '#888'}">
+    <div class="dk">Событие дня · ${new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}</div>
+    <h4>${esc(e.title)} <small>${esc(e.date)}</small></h4>
+    <p>${esc(firstSentence(e.text))}</p>
+    <div class="dbtn"><button data-day="${e.id}">Подробнее</button><button id="dRand">🎲 Случайное событие</button></div>
+  </section>`;
+}
+function goToCard(id) {
+  select({ type: 'event', id });
+  const c = elist.querySelector(`.ecard[data-id="${id}"]`); if (!c) return;
+  const r = c.getBoundingClientRect(), top = elist.getBoundingClientRect().top;
+  elist.scrollTo({ top: elist.scrollTop + r.top - top - 48, behavior: 'smooth' });
+  c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash');
+}
 function renderList() {
   if (mode !== 'list') return;
   const es = EVENTS.filter(passE).sort((a, b) => a.year - b.year);
@@ -174,6 +193,7 @@ function renderList() {
   for (const e of es) { const er = eraOf(e.year); let g = groups[groups.length - 1]; if (!g || g.er !== er) groups.push(g = { er, es: [] }); g.es.push(e); }
   elist.innerHTML = `<div class="ewrap">
     <div class="pcount">${es.length} ${evWord(es.length)} · по времени</div>
+    ${dayCard(es)}
     ${books.length ? `<section class="reads"><h3>Что почитать</h3><div class="books row">${books.map(bookHTML).join('')}</div></section>` : ''}
     ${groups.map(g => `<section class="era"><h3>${esc(g.er.name)} <small>${g.er.from < 0 ? -g.er.from + ' до н.э.' : g.er.from} — ${g.er.to < 0 ? -g.er.to + ' до н.э.' : g.er.to}</small></h3>${g.es.map(e => {
       const cn = e.countries.map(c => CN[c]?.name).filter(Boolean);
@@ -191,7 +211,11 @@ function renderList() {
           <span class="more">Подробнее →</span>
         </div></article>`; }).join('')}</section>`).join('')}</div>`;
 }
-elist.addEventListener('click', e => { if (e.target.closest('a')) return; const c = e.target.closest('.ecard'); if (c) select({ type: 'event', id: c.dataset.id }); });
+elist.addEventListener('click', e => {
+  const d = e.target.closest('[data-day]'); if (d) return goToCard(d.dataset.day);
+  if (e.target.closest('#dRand')) { const es = EVENTS.filter(passE); return goToCard(es[Math.floor(Math.random() * es.length)].id); }
+});
+elist.addEventListener('click', e => { if (e.target.closest('a,.daycard')) return; const c = e.target.closest('.ecard'); if (c) select({ type: 'event', id: c.dataset.id }); });
 elist.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('ecard')) { e.preventDefault(); select({ type: 'event', id: e.target.dataset.id }); } });
 function setMode(m) {
   mode = m; $('#tlList').setAttribute('aria-pressed', m === 'list'); $('#tlGraph').setAttribute('aria-pressed', m === 'graph');

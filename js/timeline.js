@@ -1,5 +1,5 @@
 // Вкладка «Хронология»: лента событий по регионам (canvas), связи «причина → следствие».
-import { REGIONS, EVENTS, ERAS, EV, S, $, on, select, setYear, passE, isDark } from './core.js?v=202612251152';
+import { REGIONS, EVENTS, ERAS, EV, PP, RG, CN, TH, S, $, esc, on, select, setYear, passE, isDark, filtersActive, booksMatching, bookHTML, lifespan } from './core.js?v=202612251158';
 
 const R = REGIONS.map(r => ({ id: r.id, n: r.name, c: r.color }));
 const RI = Object.fromEntries(R.map((r, i) => [r.id, i]));
@@ -157,3 +157,48 @@ addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const s = v.b - v.a, d = (e.key === 'ArrowLeft' ? -.1 : .1) * s; v.a += d; v.b += d; clamp(); draw(); }
 });
 lanes();
+
+// ——— вид «Список»: события текстом по эпохам ———
+const elist = $('#elist'), stage = $('#stage');
+let mode = 'list';
+const CONF = { approximate: 'дата приблизительна', disputed: 'есть разные версии' };
+const eraOf = y => ERAS.find(e => y >= e.from && y < e.to) || (y < ERAS[0].from ? ERAS[0] : ERAS[ERAS.length - 1]);
+const evWord = n => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? 'событие' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'события' : 'событий'; };
+function renderList() {
+  if (mode !== 'list') return;
+  const es = EVENTS.filter(passE).sort((a, b) => a.year - b.year);
+  const books = booksMatching(passE);
+  const selId = S.sel?.type === 'event' ? S.sel.id : null;
+  if (!es.length) { elist.innerHTML = `<div class="empty">По этим фильтрам событий нет.${filtersActive() ? ' <button id="eReset">Сбросить фильтры</button>' : ''}</div>`; $('#eReset')?.addEventListener('click', () => $('#fReset').click()); return; }
+  const groups = [];
+  for (const e of es) { const er = eraOf(e.year); let g = groups[groups.length - 1]; if (!g || g.er !== er) groups.push(g = { er, es: [] }); g.es.push(e); }
+  elist.innerHTML = `<div class="ewrap">
+    <div class="pcount">${es.length} ${evWord(es.length)} · по времени</div>
+    ${books.length ? `<section class="reads"><h3>Что почитать</h3><div class="books row">${books.map(bookHTML).join('')}</div></section>` : ''}
+    ${groups.map(g => `<section class="era"><h3>${esc(g.er.name)} <small>${g.er.from < 0 ? -g.er.from + ' до н.э.' : g.er.from} — ${g.er.to < 0 ? -g.er.to + ' до н.э.' : g.er.to}</small></h3>${g.es.map(e => {
+      const cn = e.countries.map(c => CN[c]?.name).filter(Boolean);
+      const ppl = e.people.map(i => PP[i]?.name).filter(Boolean);
+      return `<article class="ecard" data-id="${e.id}" tabindex="0" role="button" aria-pressed="${e.id === selId}" style="--c:${RG[e.region]?.color || '#888'}">
+        <div class="ed"><b>${esc(e.date)}</b> · ${esc(RG[e.region]?.name || '')}${CONF[e.confidence] ? ` · <i>${CONF[e.confidence]}</i>` : ''}</div>
+        <h4>${esc(e.title)}</h4>
+        ${e.place || cn.length ? `<div class="ep">${esc([e.place, cn.join(', ')].filter(Boolean).join(' · '))}</div>` : ''}
+        <p>${esc(e.text)}</p>
+        <div class="ef">
+          ${e.themes.map(t => `<span class="tg" style="--t:${TH[t]?.color}">${esc(TH[t]?.name || t)}</span>`).join('')}
+          ${ppl.length ? `<span class="em">Люди: ${esc(ppl.join(', '))}</span>` : ''}
+          ${e.cause.length ? `<span class="em">Причины: ${e.cause.length}</span>` : ''}${e.effects.length ? `<span class="em">Последствия: ${e.effects.length}</span>` : ''}
+          <span class="em">Источников: ${e.sources.length}</span>
+          <span class="more">Подробнее →</span>
+        </div></article>`; }).join('')}</section>`).join('')}</div>`;
+}
+elist.addEventListener('click', e => { if (e.target.closest('a')) return; const c = e.target.closest('.ecard'); if (c) select({ type: 'event', id: c.dataset.id }); });
+elist.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('ecard')) { e.preventDefault(); select({ type: 'event', id: e.target.dataset.id }); } });
+function setMode(m) {
+  mode = m; $('#tlList').setAttribute('aria-pressed', m === 'list'); $('#tlGraph').setAttribute('aria-pressed', m === 'graph');
+  elist.hidden = m !== 'list'; stage.hidden = m !== 'graph'; document.body.dataset.tlmode = m;
+  if (m === 'graph') requestAnimationFrame(size); else renderList();
+}
+$('#tlList').onclick = () => setMode('list'); $('#tlGraph').onclick = () => setMode('graph');
+on('filter', renderList);
+on('select', s => elist.querySelectorAll('.ecard').forEach(c => c.setAttribute('aria-pressed', s.type === 'event' && c.dataset.id === s.id)));
+setMode('list');

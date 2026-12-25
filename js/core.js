@@ -1,11 +1,11 @@
 // Общее для всех вкладок: данные, состояние (фильтры, год, выбор), панель подробностей, фильтры, вкладки.
 // Данные лежат в data/*.json — правьте их, а не этот файл.
 const get = p => fetch(p).then(r => { if (!r.ok) throw new Error(p + ': ' + r.status); return r.json(); });
-const [REGIONS, EVENTS, ERAS, THEMES, COUNTRIES, PEOPLE] = await Promise.all([
+const [REGIONS, EVENTS, ERAS, THEMES, COUNTRIES, PEOPLE, BOOKS] = await Promise.all([
   get('data/regions.json'), get('data/events.json'), get('data/eras.json'), get('data/themes.json'),
-  get('data/countries.json').catch(() => []), get('data/people.json').catch(() => [])
+  get('data/countries.json').catch(() => []), get('data/people.json').catch(() => []), get('data/books.json').catch(() => [])
 ]);
-export { REGIONS, EVENTS, ERAS, THEMES, COUNTRIES, PEOPLE, get };
+export { REGIONS, EVENTS, ERAS, THEMES, COUNTRIES, PEOPLE, BOOKS, get };
 
 export const EV = Object.fromEntries(EVENTS.map(e => [e.id, e]));
 export const PP = Object.fromEntries(PEOPLE.map(p => [p.id, p]));
@@ -28,6 +28,14 @@ export const lifespan = p => {
   return (p.reign ? 'правл. ' : '') + (bc ? `${a.replace(' до н.э.', '')} — ${b}` : `${a} — ${b}`);
 };
 export const isDark = () => { const t = document.documentElement.dataset.theme; return t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches); };
+
+// книги: какие подходят к событию или человеку
+const booksFor = (type, id) => BOOKS.filter(b => (type === 'event' ? b.events : b.people).includes(id));
+export const bookHTML = b => `<a class="book" href="${esc(b.url)}" target="_blank" rel="noopener">
+  <b>${esc(b.ru)}</b><span>${esc(b.author)} · ${esc(b.written)}</span><em>${esc(b.note)}</em>
+  <small>${b.free ? 'Читать бесплатно' : b.lang === 'ru' ? 'Описание издания' : 'Страница издательства'}${b.lang === 'en' ? ' · на английском' : ''}</small></a>`;
+const booksBlock = (type, id) => { const bs = booksFor(type, id); return bs.length ? `<div class="t">Что почитать</div><div class="books">${bs.map(bookHTML).join('')}</div>` : ''; };
+export const booksMatching = pass => BOOKS.filter(b => b.events.some(i => EV[i] && pass(EV[i])) || b.people.some(i => PP[i] && passP(PP[i])));
 
 // ——— шина событий ———
 const bus = new EventTarget();
@@ -134,6 +142,7 @@ function eventHTML(e) {
   ${e.people.length ? `<div class="t">Люди</div><div class="rel">${e.people.map(pBtn).join('')}</div>` : ''}
   ${e.cause.length ? `<div class="t">Причины и предпосылки</div><div class="rel">${e.cause.map(evBtn).join('')}</div>` : ''}
   ${e.effects.length ? `<div class="t">Повлияло на</div><div class="rel">${e.effects.map(evBtn).join('')}</div>` : ''}
+  ${booksBlock('event', e.id)}
   <div class="t">Источники</div>${srcList(e.sources)}`;
 }
 function personHTML(p) {
@@ -146,6 +155,7 @@ function personHTML(p) {
   <p>${esc(p.text)}</p>
   ${p.lat != null ? mapBtn('person', p.id, p.year ?? p.born) : ''}
   ${(p.events || []).length ? `<div class="t">События</div><div class="rel">${p.events.map(evBtn).join('')}</div>` : ''}
+  ${booksBlock('person', p.id)}
   <div class="t">Источники</div>${srcList(p.sources)}`;
 }
 

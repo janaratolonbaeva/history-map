@@ -1,6 +1,6 @@
 // Вкладка «Карта»: границы на год ползунка и события рядом с этим годом.
 // Нажатие на точку открывает подробности, но год НЕ меняет: точки всегда показывают время ползунка.
-import { EVENTS, PEOPLE, REGIONS, COUNTRIES, EV, PP, RG, S, $, esc, fmtYear, on, setYear, select, passE, get } from './core.js?v=202612251800';
+import { EVENTS, PEOPLE, REGIONS, COUNTRIES, EV, PP, RG, S, $, esc, fmtYear, on, setYear, select, passE, get } from './core.js?v=202612251923';
 
 const [INDEX, RU, POL] = await Promise.all([get('data/maps/index.json'), get('data/names_ru.json'), get('data/polities.json').catch(() => ({}))]);
 const polity = n => { const p = POL[n]; if (!p) return null; return p.same ? { ...POL[p.same], note: p.note } : p; };

@@ -33,7 +33,8 @@ export const isDark = () => { const t = document.documentElement.dataset.theme; 
 const booksFor = (type, id) => BOOKS.filter(b => (type === 'event' ? b.events : b.people).includes(id));
 export const bookHTML = b => `<a class="book" href="${esc(b.url)}" target="_blank" rel="noopener">
   <b>${esc(b.ru)}</b><span>${esc(b.author)} · ${esc(b.written)}</span><em>${esc(b.note)}</em>
-  <small>${b.free ? 'Читать бесплатно' : b.lang === 'ru' ? 'Описание издания' : 'Страница издательства'}${b.lang === 'en' ? ' · на английском' : ''}</small></a>`;
+  <small>${b.free ? 'Читать бесплатно' : b.lang === 'ru' ? 'Описание издания' : 'Страница издательства'}${BLANG[b.lang] ? ' · ' + BLANG[b.lang] : ''}</small></a>`;
+const BLANG = { en: 'на английском', ky: 'на кыргызском', 'ky,ru': 'на кыргызском и русском' };
 const booksBlock = (type, id) => { const bs = booksFor(type, id); return bs.length ? `<div class="t">Что почитать</div><div class="books">${bs.map(bookHTML).join('')}</div>` : ''; };
 export const booksMatching = pass => BOOKS.filter(b => b.events.some(i => EV[i] && pass(EV[i])) || b.people.some(i => PP[i] && passP(PP[i])));
 
